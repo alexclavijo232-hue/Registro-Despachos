@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistema de Gestión de Despachos v4.8 (Supabase)</title>
+  <title>Sistema de Gestión de Despachos v4.9 (Supabase)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js para gráficos de indicadores -->
@@ -161,7 +161,7 @@
 
         <button onclick="switchView('maestros')" data-nav="maestros" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-gray-200 hover:bg-slateDark hover:text-white transition text-left">
           <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582 4 8 4s8-1.79 8-4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"></path>
           </svg>
           <span>Tablas Maestras</span>
         </button>
@@ -265,7 +265,7 @@
                 <span id="kpi-actas-pendientes" class="text-2xl font-bold text-gray-800">0</span>
               </div>
             </div>
-            <p class="text-xs text-gray-400 mt-1">Ítems con nota tipo ACTA</p>
+            <p class="text-xs text-gray-400 mt-1">Actas únicas registradas</p>
           </div>
           <div class="w-12 h-12 rounded-xl bg-indOrange/20 text-orange-700 flex items-center justify-center shrink-0">
             <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -320,13 +320,41 @@
           <div class="flex items-center justify-between mb-4">
             <div>
               <h3 class="text-base font-bold text-gray-800">Estado de Actas</h3>
-              <p class="text-xs text-gray-500">Proporción entre actas regularizadas y pendientes</p>
+              <p class="text-xs text-gray-500">Proporción entre actas únicas regularizadas y pendientes</p>
             </div>
             <span class="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-600 text-xs font-semibold">Dona</span>
           </div>
           <div class="relative h-64 w-full">
             <canvas id="chart-estado"></canvas>
           </div>
+        </div>
+      </div>
+
+      <!-- Tabla de Control de Materiales por Pozo -->
+      <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+        <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h3 class="text-base font-bold text-gray-800">Control de Despachos por Pozo</h3>
+            <p class="text-xs text-gray-500">
+              Verifica si el pozo cuenta con: Tubing, Varillas, Trozos de maniobra, Centralizadores, Te prensa, Grapa y Vástago
+            </p>
+          </div>
+          <span id="dash-pozos-count" class="px-3 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold self-start sm:self-auto">
+            0 pozos
+          </span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+                <th class="py-3 px-4 font-semibold">Pozo</th>
+                <th class="py-3 px-4 font-semibold">Área</th>
+                <th class="py-3 px-4 font-semibold">RQ</th>
+                <th class="py-3 px-4 font-semibold text-center">Estado</th>
+              </tr>
+            </thead>
+            <tbody id="dash-pozos-tbody" class="divide-y divide-gray-100 text-sm text-gray-700"></tbody>
+          </table>
         </div>
       </div>
     </section>
@@ -548,7 +576,7 @@
       <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-gray-800">Consultar</h2>
-          <p class="text-sm text-gray-500">Consulta despachos por Destino / RQ o controla el stock de Perforación</p>
+          <p class="text-sm text-gray-500">Consulta despachos por Código / RQ / Acta o controla el stock de Perforación</p>
         </div>
         <button id="cons-export-btn" onclick="handleExportConsultar()" class="px-4 py-2.5 rounded-xl bg-slateOps text-white text-sm font-semibold hover:bg-slateDark transition flex items-center justify-center gap-2 shadow-sm">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -577,8 +605,8 @@
           </div>
 
           <div>
-            <label for="cons-search-destino" class="block text-xs font-semibold text-gray-600 mb-1.5">Buscar Texto en Destino</label>
-            <input type="text" id="cons-search-destino" oninput="renderConsultaView()" placeholder="Ej. Batería, Pozo..." class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:border-slateOps focus:outline-none" />
+            <label for="cons-search-codigo" class="block text-xs font-semibold text-gray-600 mb-1.5">Buscar por Código</label>
+            <input type="text" id="cons-search-codigo" oninput="renderConsultaView()" placeholder="Ej. MAT-001..." class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm uppercase focus:border-slateOps focus:outline-none" />
           </div>
 
           <div>
@@ -587,9 +615,11 @@
           </div>
 
           <div>
-            <label for="cons-filter-area" class="block text-xs font-semibold text-gray-600 mb-1.5">Filtrar por Área</label>
-            <select id="cons-filter-area" onchange="renderConsultaView()" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm bg-white focus:border-slateOps focus:outline-none">
-              <option value="">Todas las Áreas</option>
+            <label for="cons-filter-acta" class="block text-xs font-semibold text-gray-600 mb-1.5">Acta</label>
+            <select id="cons-filter-acta" onchange="renderConsultaView()" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm bg-white focus:border-slateOps focus:outline-none">
+              <option value="">Todos</option>
+              <option value="Regularizado">Regularizado</option>
+              <option value="Pendiente">Pendiente</option>
             </select>
           </div>
         </div>
@@ -1749,7 +1779,6 @@
       } else if (viewName === 'registro') {
         initRegistroForm();
       } else if (viewName === 'consulta') {
-        initConsultaFilters();
         switchConsultaTab(activeConsultaTab);
       } else if (viewName === 'maestros') {
         renderMaestrosTables();
@@ -1757,8 +1786,18 @@
     }
 
     // =========================================================================
-    // 5. DASHBOARD / INDICADORES Y GRÁFICOS
+    // 5. DASHBOARD / INDICADORES, GRÁFICOS Y TABLA DE POZOS
     // =========================================================================
+    const POZO_REQUISITOS_MATERIALES = [
+      { key: 'tubing', label: 'Tubing', test: desc => /\btubing\b/.test(desc) },
+      { key: 'varillas', label: 'Varillas', test: desc => /\bvarilla[s]?\b/.test(desc) },
+      { key: 'trozos_maniobra', label: 'Trozos de maniobra', test: desc => /\btrozo[s]?\s+de\s+maniobra\b|\btrozo[s]?\s+maniobra\b/.test(desc) },
+      { key: 'centralizadores', label: 'Centralizadores', test: desc => /\bcentralizador(es)?\b/.test(desc) },
+      { key: 'te_prensa', label: 'Te prensa', test: desc => /\bte\s+prensa\b|\btee\s+prensa\b/.test(desc) },
+      { key: 'grapa', label: 'Grapa', test: desc => /\bgrapa[s]?\b/.test(desc) },
+      { key: 'vastago', label: 'Vástago', test: desc => /\bvastago[s]?\b/.test(desc) }
+    ];
+
     function initDashboardFilters() {
       const periodSelect = document.getElementById('dashboard-period-filter');
       const currentPeriod = periodSelect.value;
@@ -1802,12 +1841,26 @@
       return despachos.filter(d => d.fecha.startsWith(period));
     }
 
+    // Contabiliza cada acta única una sola vez aunque se repita en varios registros
     function getActasCounts(registros) {
+      const actasUnicas = new Map();
+      registros.forEach((d, idx) => {
+        if (!isActaNotaSalida(d.notaSalida)) return;
+        const actaRaw = String(d.notaSalida || '').trim();
+        const actaKey = actaRaw.toLowerCase() || `sin-codigo-${d.id ?? idx}`;
+        const estado = normalizeEstadoActaValue(d.notaSalida, d.estadoActa);
+
+        if (!actasUnicas.has(actaKey)) {
+          actasUnicas.set(actaKey, estado);
+        } else if (estado === 'Pendiente') {
+          // Si alguno de los ítems de la misma acta sigue pendiente, el acta se considera Pendiente
+          actasUnicas.set(actaKey, 'Pendiente');
+        }
+      });
+
       let regularizadas = 0;
       let pendientes = 0;
-      registros.forEach(d => {
-        if (!isActaNotaSalida(d.notaSalida)) return;
-        const estado = normalizeEstadoActaValue(d.notaSalida, d.estadoActa);
+      actasUnicas.forEach(estado => {
         if (estado === 'Regularizado') {
           regularizadas += 1;
         } else {
@@ -1815,6 +1868,84 @@
         }
       });
       return { regularizadas, pendientes };
+    }
+
+    function isPozoDestino(destino) {
+      const norm = normalizeSearchText(destino);
+      return /\bpozo\b/.test(norm) || /^pz[\s\-0-9]/i.test(norm);
+    }
+
+    function renderDashboardPozosTable(periodData) {
+      const tbody = document.getElementById('dash-pozos-tbody');
+      const countBadge = document.getElementById('dash-pozos-count');
+      if (!tbody) return;
+
+      const pozosMap = new Map();
+
+      periodData.forEach(d => {
+        const destinoClean = String(d.destino || '').trim();
+        if (!destinoClean || !isPozoDestino(destinoClean)) return;
+
+        const key = destinoClean.toLowerCase();
+        if (!pozosMap.has(key)) {
+          pozosMap.set(key, {
+            pozo: destinoClean,
+            areas: new Set(),
+            rqs: new Set(),
+            matchedKeys: new Set()
+          });
+        }
+
+        const entry = pozosMap.get(key);
+        const areaClean = String(d.area || '').trim();
+        if (areaClean) entry.areas.add(areaClean);
+
+        const rqClean = String(d.rq || '').trim();
+        if (rqClean) entry.rqs.add(rqClean);
+
+        const descNorm = normalizeSearchText(d.descripcion);
+        POZO_REQUISITOS_MATERIALES.forEach(req => {
+          if (req.test(descNorm)) {
+            entry.matchedKeys.add(req.key);
+          }
+        });
+      });
+
+      const pozosRows = [...pozosMap.values()].sort((a, b) => a.pozo.localeCompare(b.pozo, 'es'));
+
+      if (countBadge) {
+        countBadge.textContent = `${pozosRows.length} pozo${pozosRows.length === 1 ? '' : 's'}`;
+      }
+
+      if (pozosRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-gray-400 text-sm">No hay despachos asociados a pozos en el período seleccionado.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = pozosRows.map(row => {
+        const totalReq = POZO_REQUISITOS_MATERIALES.length;
+        const cumplidos = row.matchedKeys.size;
+        const estaCompletado = cumplidos === totalReq;
+        const faltantes = POZO_REQUISITOS_MATERIALES
+          .filter(req => !row.matchedKeys.has(req.key))
+          .map(req => req.label);
+
+        const areasText = row.areas.size > 0 ? [...row.areas].join(', ') : '-';
+        const rqsText = row.rqs.size > 0 ? [...row.rqs].join(', ') : '-';
+
+        const estadoBadge = estaCompletado
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EEF8DC] text-[#15803D] border border-[#C5E599]">Completado (${cumplidos}/${totalReq})</span>`
+          : `<span title="Faltan: ${faltantes.join(', ')}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#FDF2F2] text-[#B91C1C] border border-[#F6CACA] cursor-help">Pendiente (${cumplidos}/${totalReq})</span>`;
+
+        return `
+          <tr class="hover:bg-gray-50 transition">
+            <td class="py-3 px-4 font-bold text-gray-800 whitespace-nowrap">${row.pozo}</td>
+            <td class="py-3 px-4 text-gray-700">${areasText}</td>
+            <td class="py-3 px-4 font-mono text-xs font-semibold text-slateOps">${rqsText}</td>
+            <td class="py-3 px-4 text-center whitespace-nowrap">${estadoBadge}</td>
+          </tr>
+        `;
+      }).join('');
     }
 
     function renderDashboard() {
@@ -1832,6 +1963,7 @@
       document.getElementById('kpi-actas-pendientes').textContent = pendientes.toLocaleString('es-PE');
 
       renderDashboardCharts(periodData, { regularizadas, pendientes });
+      renderDashboardPozosTable(periodData);
     }
 
     function renderDashboardCharts(periodData, actasCounts) {
@@ -2470,35 +2602,20 @@
       }
     }
 
-    function initConsultaFilters() {
-      const areaSelect = document.getElementById('cons-filter-area');
-      const currentArea = areaSelect.value;
-      const areas = [...new Set([
-        ...maestroAreas.map(a => a.id),
-        ...despachos.map(d => d.area)
-      ].filter(Boolean))].sort();
-
-      areaSelect.innerHTML = '<option value="">Todas las Áreas</option>' +
-        areas.map(a => `<option value="${a}">${a}</option>`).join('');
-
-      if ([...areaSelect.options].some(o => o.value === currentArea)) {
-        areaSelect.value = currentArea;
-      }
-    }
-
     function getConsultaFilteredData() {
       const fechaFilter = document.getElementById('cons-select-fecha')?.value || '';
-      const destSearch = (document.getElementById('cons-search-destino')?.value || '').trim().toLowerCase();
+      const codigoSearch = (document.getElementById('cons-search-codigo')?.value || '').trim().toLowerCase();
       const rqSearch = (document.getElementById('cons-search-rq')?.value || '').trim().toLowerCase();
-      const areaFilter = document.getElementById('cons-filter-area')?.value || '';
+      const actaFilter = document.getElementById('cons-filter-acta')?.value || '';
 
       return despachos
         .filter(d => {
           const matchFecha = !fechaFilter || d.fecha === fechaFilter;
-          const matchDest = !destSearch || d.destino.toLowerCase().includes(destSearch);
-          const matchRq = !rqSearch || d.rq.toLowerCase().includes(rqSearch);
-          const matchArea = !areaFilter || d.area === areaFilter;
-          return matchFecha && matchDest && matchRq && matchArea;
+          const matchCodigo = !codigoSearch || String(d.codigo || '').toLowerCase().includes(codigoSearch);
+          const matchRq = !rqSearch || String(d.rq || '').toLowerCase().includes(rqSearch);
+          const estadoActaItem = normalizeEstadoActaValue(d.notaSalida, d.estadoActa);
+          const matchActa = !actaFilter || estadoActaItem === actaFilter;
+          return matchFecha && matchCodigo && matchRq && matchActa;
         })
         .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
     }
@@ -2527,6 +2644,7 @@
         const editActaSel = document.getElementById('cons-edit-estado-acta');
         if (editActaSel) editActaSel.value = item.estadoActa;
       }
+      renderConsultaView();
       showToast(`Estado de acta actualizado a "${item.estadoActa}".`, 'success');
     }
 
