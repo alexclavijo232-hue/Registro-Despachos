@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistema de Gestión de Despachos v4.9 (Supabase)</title>
+  <title>Sistema de Gestión de Despachos v5.0 (Supabase + RQ)</title>
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <!-- Chart.js para gráficos de indicadores -->
@@ -50,7 +50,6 @@
       font-family: 'Aptos', 'Inter', sans-serif !important;
       font-size: 12px !important;
     }
-    /* Barras de desplazamiento compactas y discretas */
     html,
     body,
     table,
@@ -366,12 +365,17 @@
       <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-gray-800">Registrar Nuevo Despacho</h2>
-          <p class="text-sm text-gray-500">Completa los datos generales y selecciona uno o varios materiales desde el maestro</p>
+          <p class="text-sm text-gray-500">Digita un RQ para cargar sus ítems pendientes o selecciona materiales desde el maestro</p>
         </div>
-        <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indYellow/20 text-amber-900 text-xs font-semibold">
-          <span class="w-2 h-2 rounded-full bg-indYellow"></span>
-          Soporte Multi-Ítem Activo
-        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="reg-rq-master-badge" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-gray-100 text-gray-700 text-xs font-semibold">
+            0 RQs pendientes cargados
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indYellow/20 text-amber-900 text-xs font-semibold">
+            <span class="w-2 h-2 rounded-full bg-indYellow"></span>
+            Soporte Multi-Ítem Activo
+          </span>
+        </div>
       </div>
 
       <form id="form-registro-despacho" onsubmit="handleGuardarDespacho(event)" class="space-y-6">
@@ -398,9 +402,21 @@
               <p id="reg-area-info" class="text-[11px] text-gray-500 mt-1">Solicitante y C.C.</p>
             </div>
 
-            <div>
+            <div class="relative">
               <label for="reg-rq" class="block text-xs font-semibold text-gray-700 mb-1.5">RQ (Requerimiento) *</label>
-              <input type="text" id="reg-rq" required placeholder="Ej. RQ-2026-0415" class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:border-slateOps focus:outline-none" />
+              <input
+                type="text"
+                id="reg-rq"
+                required
+                autocomplete="off"
+                list="rq-pendientes-datalist"
+                oninput="handleRqInputChange()"
+                onchange="handleRqInputChange()"
+                placeholder="Ej. 0000020773 o 20773"
+                class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm font-semibold focus:border-slateOps focus:outline-none"
+              />
+              <datalist id="rq-pendientes-datalist"></datalist>
+              <p id="reg-rq-hint" class="text-[11px] text-gray-500 mt-1">Digita el N° de RQ para ver ítems pendientes</p>
             </div>
           </div>
 
@@ -438,13 +454,54 @@
             <label for="reg-observaciones" class="block text-xs font-semibold text-gray-700 mb-1.5">Observaciones</label>
             <input type="text" id="reg-observaciones" placeholder="Comentarios adicionales, entrega parcial, transporte, etc." class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:border-slateOps focus:outline-none" />
           </div>
+
+          <!-- PANEL DINÁMICO DE ÍTEMS PENDIENTES DEL RQ DIGITADO -->
+          <div id="rq-pending-items-panel" class="hidden pt-4 border-t border-gray-200 space-y-3">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 bg-amber-50 border border-indYellow rounded-xl p-3.5">
+              <div>
+                <h4 class="text-sm font-bold text-slateOps flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full bg-indYellow"></span>
+                  <span>Ítems pendientes encontrados para RQ: <span id="rq-panel-number" class="font-mono text-amber-950"></span></span>
+                </h4>
+                <p class="text-xs text-gray-600 mt-0.5">
+                  Edita la cantidad a despachar si harás una entrega parcial o quita los ítems que no atenderás ahora.
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="addAllRqItemsToBuffer()" class="px-3.5 py-2 rounded-xl bg-slateOps text-white text-xs font-bold hover:bg-slateDark transition shadow-sm">
+                  + Pasar todos a la lista
+                </button>
+                <button type="button" onclick="dismissRqPendingPanel()" class="px-3 py-2 rounded-xl bg-white border border-gray-300 text-gray-600 text-xs font-semibold hover:bg-gray-100 transition">
+                  Ocultar
+                </button>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto rounded-xl border border-gray-200">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-gray-50 text-xs uppercase text-gray-600 border-b border-gray-200">
+                    <th class="py-2.5 px-3 font-semibold">#</th>
+                    <th class="py-2.5 px-3 font-semibold">Código</th>
+                    <th class="py-2.5 px-3 font-semibold">Descripción</th>
+                    <th class="py-2.5 px-3 font-semibold">Unidad</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">Saldo Pendiente</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">Cantidad a Despachar (Editable)</th>
+                    <th class="py-2.5 px-3 font-semibold text-right">Cant. Unidades (Tubing/Caños)</th>
+                    <th class="py-2.5 px-3 font-semibold text-center">Acción</th>
+                  </tr>
+                </thead>
+                <tbody id="rq-pending-items-tbody" class="divide-y divide-gray-100 text-sm bg-white"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
 
         <div class="bg-white p-6 rounded-2xl shadow-sm border border-gray-200 space-y-5">
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 pb-3">
             <div class="flex items-center gap-2">
               <span class="w-7 h-7 rounded-lg bg-indYellow text-slateDark flex items-center justify-center text-xs font-bold">2</span>
-              <h3 class="text-base font-bold text-gray-800">Selección de Material (Desde Tabla Maestra)</h3>
+              <h3 class="text-base font-bold text-gray-800">Selección Manual de Material (Opcional si ya cargaste por RQ)</h3>
             </div>
             <span id="reg-stock-badge" class="text-xs font-medium text-gray-500 bg-gray-100 px-3 py-1 rounded-lg">
               Selecciona un código para ver stock referencial
@@ -453,7 +510,7 @@
 
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-4 items-start">
             <div class="sm:col-span-4 relative">
-              <label for="reg-codigo" class="block text-xs font-semibold text-gray-700 mb-1.5">Código de Material *</label>
+              <label for="reg-codigo" class="block text-xs font-semibold text-gray-700 mb-1.5">Código de Material</label>
               <input
                 type="text"
                 id="reg-codigo"
@@ -482,7 +539,7 @@
             </div>
 
             <div class="sm:col-span-2">
-              <label for="reg-cantidad" class="block text-xs font-semibold text-gray-700 mb-1.5">Cantidad *</label>
+              <label for="reg-cantidad" class="block text-xs font-semibold text-gray-700 mb-1.5">Cantidad</label>
               <input type="number" id="reg-cantidad" step="any" min="0.01" placeholder="0.00" class="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm font-semibold focus:border-slateOps focus:outline-none" />
             </div>
           </div>
@@ -906,25 +963,29 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- VISTA 4: TABLAS MAESTRAS (Materiales y Áreas Solicitantes)          -->
+    <!-- VISTA 4: TABLAS MAESTRAS (Materiales, Áreas y Requerimientos RQ)    -->
     <!-- =================================================================== -->
     <section id="view-maestros" class="view-section hidden space-y-6">
       <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-gray-800">Tablas Maestras del Sistema</h2>
-          <p class="text-sm text-gray-500">Administra el catálogo de materiales y las áreas solicitantes con sus centros de costo</p>
+          <p class="text-sm text-gray-500">Administra materiales, áreas solicitantes y carga el archivo de requerimientos (RQ pendientes)</p>
         </div>
         <button onclick="confirmResetDemoData()" class="px-4 py-2 rounded-xl border border-orange-300 bg-orange-50 text-orange-700 text-xs font-semibold hover:bg-orange-100 transition">
           Restaurar Datos de Ejemplo
         </button>
       </div>
 
-      <div class="flex gap-2 border-b border-gray-200 pb-2">
+      <div class="flex flex-wrap gap-2 border-b border-gray-200 pb-2">
         <button onclick="switchMasterTab('materiales')" id="tab-btn-materiales" class="px-4 py-2 rounded-xl text-sm font-semibold bg-slateOps text-white transition">
           1. Maestro de Materiales
         </button>
         <button onclick="switchMasterTab('areas')" id="tab-btn-areas" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition">
           2. Maestro Área Solicitante
+        </button>
+        <button onclick="switchMasterTab('requerimientos')" id="tab-btn-requerimientos" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition flex items-center gap-1.5">
+          <span>3. Requerimientos (RQ)</span>
+          <span id="tab-rq-badge" class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-indYellow/30 text-amber-950">0</span>
         </button>
       </div>
 
@@ -1172,6 +1233,117 @@
           </div>
         </div>
       </div>
+
+      <!-- PANEL C: MAESTRO REQUERIMIENTOS (RQ PENDIENTES) -->
+      <div id="master-panel-requerimientos" class="hidden space-y-6">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h3 class="text-base font-bold text-gray-800">Carga Periódica de Requerimientos Pendientes (RQ)</h3>
+            <p class="text-xs text-gray-500 mt-0.5">
+              Carga el archivo <span class="font-mono font-semibold text-slateOps">requerimientos.xls</span> (Spring ERP) o <span class="font-mono font-semibold text-slateOps">.xlsx / .csv</span>. Extrae automáticamente <span class="font-mono font-semibold">RequisicionNumero</span>, <span class="font-mono font-semibold">Item</span>, <span class="font-mono font-semibold">Descripcion</span> y calcula <span class="font-mono font-semibold">CantidadPendiente = CantidadPedida - CantidadRecibida</span>.
+            </p>
+            <p id="rq-last-upload-info" class="text-[11px] font-semibold text-slateOps mt-1">Sin archivo cargado aún</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <input type="file" id="rq-import-file" accept=".xls,.xlsx,.csv,application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" class="hidden" onchange="handleImportRequerimientosFile(event)" />
+            <button type="button" onclick="document.getElementById('rq-import-file').click()" class="px-4 py-2.5 rounded-xl bg-indYellow text-slateDark text-xs font-bold hover:brightness-95 transition flex items-center gap-1.5 shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+              </svg>
+              <span>Cargar Archivo Requerimientos</span>
+            </button>
+            <button type="button" onclick="exportRequerimientosPendientesExcel()" class="px-4 py-2.5 rounded-xl bg-slateOps text-white text-xs font-semibold hover:bg-slateDark transition flex items-center gap-1.5 shadow-sm">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path>
+              </svg>
+              <span>Exportar Pendientes</span>
+            </button>
+            <button type="button" onclick="confirmClearRequerimientos()" class="px-3.5 py-2.5 rounded-xl border border-red-200 bg-red-50 text-red-700 text-xs font-semibold hover:bg-red-100 transition">
+              Limpiar RQ
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-500 uppercase">RQs Pendientes</p>
+              <p id="rq-master-kpi-rqs" class="text-2xl font-bold text-gray-800 mt-0.5">0</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-indYellow/25 text-amber-900 text-xs font-semibold">Requerimientos</span>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-500 uppercase">Ítems Pendientes</p>
+              <p id="rq-master-kpi-items" class="text-2xl font-bold text-gray-800 mt-0.5">0</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold">Líneas</span>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex items-center justify-between">
+            <div>
+              <p class="text-xs font-semibold text-gray-500 uppercase">Cantidad Total Pendiente</p>
+              <p id="rq-master-kpi-qty" class="text-2xl font-bold text-gray-800 mt-0.5">0</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-lg bg-indLime/20 text-green-800 text-xs font-semibold">Saldo</span>
+          </div>
+        </div>
+
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <label for="rq-master-search" class="sr-only">Buscar RQ o código</label>
+            <input
+              type="text"
+              id="rq-master-search"
+              oninput="handleRqMasterSearchInput()"
+              placeholder="Buscar por N° RQ, código o descripción..."
+              class="w-full rounded-xl border border-gray-300 pl-9 pr-8 py-2 text-sm focus:border-slateOps focus:outline-none"
+            />
+            <svg class="w-4 h-4 text-gray-400 absolute left-3 top-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+            </svg>
+            <button
+              type="button"
+              onclick="clearRqMasterSearch()"
+              title="Limpiar búsqueda"
+              class="text-gray-400 hover:text-gray-700 absolute right-2.5 top-2 text-xs font-bold px-1"
+            >
+              ✕
+            </button>
+          </div>
+          <span id="rq-master-count" class="text-xs font-semibold text-gray-500">Mostrando 0 registros</span>
+        </div>
+
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+                  <th class="py-3 px-4 font-semibold">N° RQ</th>
+                  <th class="py-3 px-4 font-semibold">Código (Item)</th>
+                  <th class="py-3 px-4 font-semibold">Descripción</th>
+                  <th class="py-3 px-4 font-semibold text-right">Cant. Pedida</th>
+                  <th class="py-3 px-4 font-semibold text-right">Cant. Recibida</th>
+                  <th class="py-3 px-4 font-semibold text-right">Cantidad Pendiente</th>
+                </tr>
+              </thead>
+              <tbody id="maestro-rq-tbody" class="divide-y divide-gray-100 text-sm text-gray-700"></tbody>
+            </table>
+          </div>
+          <div class="px-4 py-3 bg-gray-50 border-t border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-gray-600">
+            <span id="rq-page-info">Página 1 de 1</span>
+            <div class="flex items-center gap-2">
+              <button type="button" id="rq-prev-page-btn" onclick="changeRqPage(-1)" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                Anterior
+              </button>
+              <button type="button" id="rq-next-page-btn" onclick="changeRqPage(1)" class="px-3 py-1.5 rounded-lg border border-gray-300 bg-white font-semibold text-gray-700 hover:bg-gray-100 disabled:opacity-40 disabled:cursor-not-allowed transition">
+                Siguiente
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
 
   </main>
@@ -1211,7 +1383,9 @@
       AREAS: 'sgd_maestro_areas_v2',
       AREAS_LEGACY: 'sgd_maestro_areas_v1',
       DESPACHOS: 'sgd_despachos_v1',
-      STOCK_PERFORACION: 'sgd_stock_perforacion_v1'
+      STOCK_PERFORACION: 'sgd_stock_perforacion_v1',
+      REQUERIMIENTOS: 'sgd_requerimientos_pendientes_v1',
+      REQUERIMIENTOS_META: 'sgd_requerimientos_meta_v1'
     };
 
     const DEFAULT_MATERIALES = [
@@ -1348,11 +1522,16 @@
     let maestroAreas = [];
     let despachos = [];
     let stockPerforacion = [];
+    let requerimientosPendientes = [];
+    let requerimientosMeta = { lastUpdated: '' };
+    let activeRqDraftItems = [];
+    let activeRqMatchedNumber = '';
     let multiItemsBuffer = [];
     let selectedConsultaIds = new Set();
     let selectedMaterialCodes = new Set();
     let selectedAreaUids = new Set();
     let matCurrentPage = 1;
+    let rqCurrentPage = 1;
     let chartTopDestinos = null;
     let chartTendencia = null;
     let chartPorArea = null;
@@ -1376,6 +1555,13 @@
       const clean = String(rawEstadoActa || '').trim().toLowerCase();
       if (clean === 'regularizado') return 'Regularizado';
       return 'Pendiente';
+    }
+
+    function normalizeRqKey(rqStr) {
+      const raw = String(rqStr || '').trim().toUpperCase();
+      if (!raw) return '';
+      const strippedZeroes = raw.replace(/^0+/, '');
+      return strippedZeroes || '0';
     }
 
     // =========================================================================
@@ -1653,14 +1839,23 @@
           stockInicial: Number(item.stockInicial) || 0,
           comentario: String(item.comentario || '').trim()
         })).filter(item => item.codigo);
+
+        const storedRq = localStorage.getItem(STORAGE_KEYS.REQUERIMIENTOS);
+        requerimientosPendientes = storedRq ? JSON.parse(storedRq) : [];
+
+        const storedRqMeta = localStorage.getItem(STORAGE_KEYS.REQUERIMIENTOS_META);
+        requerimientosMeta = storedRqMeta ? JSON.parse(storedRqMeta) : { lastUpdated: '' };
       } catch (err) {
         console.error('Error cargando localStorage:', err);
         maestroMateriales = JSON.parse(JSON.stringify(DEFAULT_MATERIALES));
         maestroAreas = JSON.parse(JSON.stringify(DEFAULT_AREAS));
         despachos = JSON.parse(JSON.stringify(DEFAULT_DESPACHOS));
         stockPerforacion = JSON.parse(JSON.stringify(DEFAULT_STOCK_PERFORACION));
+        requerimientosPendientes = [];
+        requerimientosMeta = { lastUpdated: '' };
       }
       saveLocalOnly();
+      updateRqBadgesAndDatalist();
     }
 
     function saveLocalOnly() {
@@ -1669,6 +1864,8 @@
         localStorage.setItem(STORAGE_KEYS.AREAS, JSON.stringify(maestroAreas));
         localStorage.setItem(STORAGE_KEYS.DESPACHOS, JSON.stringify(despachos));
         localStorage.setItem(STORAGE_KEYS.STOCK_PERFORACION, JSON.stringify(stockPerforacion));
+        localStorage.setItem(STORAGE_KEYS.REQUERIMIENTOS, JSON.stringify(requerimientosPendientes));
+        localStorage.setItem(STORAGE_KEYS.REQUERIMIENTOS_META, JSON.stringify(requerimientosMeta));
       } catch (err) {
         console.error('Error guardando en localStorage:', err);
       }
@@ -1841,7 +2038,6 @@
       return despachos.filter(d => d.fecha.startsWith(period));
     }
 
-    // Contabiliza cada acta única una sola vez aunque se repita en varios registros
     function getActasCounts(registros) {
       const actasUnicas = new Map();
       registros.forEach((d, idx) => {
@@ -1853,7 +2049,6 @@
         if (!actasUnicas.has(actaKey)) {
           actasUnicas.set(actaKey, estado);
         } else if (estado === 'Pendiente') {
-          // Si alguno de los ítems de la misma acta sigue pendiente, el acta se considera Pendiente
           actasUnicas.set(actaKey, 'Pendiente');
         }
       });
@@ -2108,7 +2303,7 @@
     }
 
     // =========================================================================
-    // 6. REGISTRO DE DESPACHO
+    // 6. REGISTRO DE DESPACHO (CON CARGA AUTOMÁTICA DE ÍTEMS PENDIENTES DE RQ)
     // =========================================================================
     let activeCodigoSuggestions = [];
     let activeSuggestionIndex = -1;
@@ -2154,6 +2349,296 @@
         container.classList.add('hidden');
         inputUnidades.required = false;
         inputUnidades.value = '';
+      }
+    }
+
+    function findMaterialInfoByCode(codigo, fallbackDesc = '') {
+      const cleanCode = String(codigo || '').trim().toUpperCase();
+      const mat = maestroMateriales.find(m => m.codigo.toUpperCase() === cleanCode);
+      if (mat) {
+        return {
+          codigo: mat.codigo,
+          descripcion: mat.descripcion,
+          unidad: mat.unidad || 'UND'
+        };
+      }
+      return {
+        codigo: cleanCode,
+        descripcion: String(fallbackDesc || '').trim(),
+        unidad: 'UND'
+      };
+    }
+
+    function updateRqBadgesAndDatalist() {
+      const uniqueRqs = [...new Set(requerimientosPendientes.map(r => r.rq).filter(Boolean))];
+      const regBadge = document.getElementById('reg-rq-master-badge');
+      if (regBadge) {
+        regBadge.textContent = `${uniqueRqs.length.toLocaleString('es-PE')} RQ(s) pendientes cargados`;
+      }
+      const tabBadge = document.getElementById('tab-rq-badge');
+      if (tabBadge) {
+        tabBadge.textContent = uniqueRqs.length.toLocaleString('es-PE');
+      }
+      const datalist = document.getElementById('rq-pendientes-datalist');
+      if (datalist) {
+        datalist.innerHTML = uniqueRqs.slice(0, 500).map(rq => `<option value="${rq}">`).join('');
+      }
+      const metaLabel = document.getElementById('rq-last-upload-info');
+      if (metaLabel) {
+        metaLabel.textContent = requerimientosMeta.lastUpdated
+          ? `Última carga de requerimientos: ${requerimientosMeta.lastUpdated} (${requerimientosPendientes.length.toLocaleString('es-PE')} ítems pendientes en ${uniqueRqs.length.toLocaleString('es-PE')} RQs)`
+          : 'Sin archivo cargado aún';
+      }
+    }
+
+    function handleRqInputChange() {
+      const inputEl = document.getElementById('reg-rq');
+      const hintEl = document.getElementById('reg-rq-hint');
+      const rawRq = (inputEl?.value || '').trim();
+      const key = normalizeRqKey(rawRq);
+
+      if (!key) {
+        activeRqDraftItems = [];
+        activeRqMatchedNumber = '';
+        renderRqPendingPanel();
+        if (hintEl) {
+          hintEl.textContent = 'Digita el N° de RQ para ver ítems pendientes';
+          hintEl.className = 'text-[11px] text-gray-500 mt-1';
+        }
+        return;
+      }
+
+      const matches = requerimientosPendientes.filter(
+        item => normalizeRqKey(item.rq) === key && (Number(item.cantidadPendiente) || 0) > 0
+      );
+
+      if (matches.length === 0) {
+        activeRqDraftItems = [];
+        activeRqMatchedNumber = '';
+        renderRqPendingPanel();
+        if (hintEl) {
+          hintEl.textContent = requerimientosPendientes.length > 0
+            ? 'Sin ítems pendientes registrados para este RQ'
+            : 'Digita el N° de RQ (aún no se ha cargado archivo de requerimientos)';
+          hintEl.className = 'text-[11px] text-gray-500 mt-1';
+        }
+        return;
+      }
+
+      const canonicalRq = matches[0].rq;
+      if (activeRqMatchedNumber === canonicalRq && activeRqDraftItems.length > 0) {
+        return;
+      }
+
+      activeRqMatchedNumber = canonicalRq;
+      activeRqDraftItems = matches.map((m, idx) => {
+        const matInfo = findMaterialInfoByCode(m.codigo, m.descripcion);
+        const descFinal = m.descripcion || matInfo.descripcion;
+        return {
+          draftUid: `rq-draft-${idx}-${Date.now()}`,
+          rq: m.rq,
+          codigo: m.codigo,
+          descripcion: descFinal,
+          unidad: matInfo.unidad,
+          cantidadPendienteOriginal: Number(m.cantidadPendiente) || 0,
+          cantidadEditar: Number(m.cantidadPendiente) || 0,
+          cantidadUnidades: ''
+        };
+      });
+
+      if (hintEl) {
+        hintEl.textContent = `✓ ${activeRqDraftItems.length} ítem(s) pendiente(s) encontrado(s) (${canonicalRq})`;
+        hintEl.className = 'text-[11px] font-semibold text-green-700 mt-1';
+      }
+
+      renderRqPendingPanel();
+    }
+
+    function renderRqPendingPanel() {
+      const panel = document.getElementById('rq-pending-items-panel');
+      const tbody = document.getElementById('rq-pending-items-tbody');
+      const rqLabel = document.getElementById('rq-panel-number');
+      if (!panel || !tbody) return;
+
+      if (activeRqDraftItems.length === 0) {
+        panel.classList.add('hidden');
+        tbody.innerHTML = '';
+        return;
+      }
+
+      panel.classList.remove('hidden');
+      if (rqLabel) rqLabel.textContent = activeRqMatchedNumber;
+
+      tbody.innerHTML = activeRqDraftItems.map((item, idx) => {
+        const esTubing = isTubingOrCanosDescription(item.descripcion);
+        return `
+          <tr class="hover:bg-amber-50/40 transition">
+            <td class="py-2.5 px-3 font-semibold text-gray-500">${idx + 1}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${item.codigo}</td>
+            <td class="py-2.5 px-3 text-gray-800">${item.descripcion}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-xs font-semibold text-gray-500 text-center">${item.unidad}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-right font-semibold text-gray-600">${formatNumberPE(item.cantidadPendienteOriginal)}</td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-right">
+              <input
+                type="number"
+                step="any"
+                min="0"
+                value="${item.cantidadEditar}"
+                aria-label="Cantidad a despachar para ${item.codigo}"
+                onchange="updateRqDraftQty(${idx}, this.value)"
+                class="w-28 rounded-lg border border-amber-400 bg-white px-2.5 py-1.5 text-right text-xs font-bold text-slateOps focus:border-slateOps focus:outline-none"
+              />
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-right">
+              ${esTubing
+                ? `<input
+                    type="number"
+                    step="1"
+                    min="1"
+                    value="${item.cantidadUnidades}"
+                    placeholder="Unid. *"
+                    aria-label="Cantidad en unidades para ${item.codigo}"
+                    onchange="updateRqDraftUnidades(${idx}, this.value)"
+                    class="w-24 rounded-lg border border-amber-400 bg-amber-50/60 px-2 py-1.5 text-right text-xs font-bold text-slateOps focus:border-slateOps focus:outline-none"
+                  />`
+                : `<span class="text-xs text-gray-400">-</span>`
+              }
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap text-center space-x-2">
+              <button type="button" onclick="moveSingleRqItemToBuffer(${idx})" class="px-2.5 py-1 rounded-lg bg-indLime/30 text-green-900 hover:bg-indLime/50 text-xs font-bold transition">
+                + Lista
+              </button>
+              <button type="button" onclick="removeRqDraftItem(${idx})" class="text-xs font-semibold text-red-600 hover:underline">
+                Quitar
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function updateRqDraftQty(idx, rawValue) {
+      if (!activeRqDraftItems[idx]) return;
+      const parsed = parseFloat(rawValue);
+      if (isNaN(parsed) || parsed < 0) {
+        showToast('Ingresa una cantidad válida mayor o igual a 0.', 'warning');
+        renderRqPendingPanel();
+        return;
+      }
+      activeRqDraftItems[idx].cantidadEditar = parsed;
+    }
+
+    function updateRqDraftUnidades(idx, rawValue) {
+      if (!activeRqDraftItems[idx]) return;
+      const parsed = parseFloat(rawValue);
+      activeRqDraftItems[idx].cantidadUnidades = (!isNaN(parsed) && parsed > 0) ? parsed : '';
+    }
+
+    function removeRqDraftItem(idx) {
+      activeRqDraftItems.splice(idx, 1);
+      renderRqPendingPanel();
+    }
+
+    function dismissRqPendingPanel() {
+      activeRqDraftItems = [];
+      renderRqPendingPanel();
+    }
+
+    function moveSingleRqItemToBuffer(idx) {
+      const item = activeRqDraftItems[idx];
+      if (!item) return;
+
+      const qty = Number(item.cantidadEditar) || 0;
+      if (qty <= 0) {
+        showToast(`La cantidad a despachar para ${item.codigo} debe ser mayor a 0.`, 'warning');
+        return;
+      }
+
+      let cantidadUnidades = null;
+      if (isTubingOrCanosDescription(item.descripcion)) {
+        const rawUnid = parseFloat(item.cantidadUnidades);
+        if (isNaN(rawUnid) || rawUnid <= 0) {
+          showToast(`Ingresa la Cantidad en unidades para ${item.codigo} (Tubing/Caños).`, 'warning');
+          return;
+        }
+        cantidadUnidades = rawUnid;
+      }
+
+      multiItemsBuffer.push({
+        codigo: item.codigo,
+        descripcion: item.descripcion,
+        unidad: item.unidad,
+        cantidad: qty,
+        cantidadUnidades,
+        fromRq: item.rq
+      });
+
+      activeRqDraftItems.splice(idx, 1);
+      renderRqPendingPanel();
+      renderMultiItemTable();
+      showToast(`Ítem ${item.codigo} (${qty} ${item.unidad}) pasado a la lista del despacho.`, 'success');
+    }
+
+    function addAllRqItemsToBuffer() {
+      if (activeRqDraftItems.length === 0) return;
+
+      const validItems = activeRqDraftItems.filter(it => (Number(it.cantidadEditar) || 0) > 0);
+      if (validItems.length === 0) {
+        showToast('Asegúrate de que al menos un ítem tenga cantidad mayor a 0.', 'warning');
+        return;
+      }
+
+      for (const item of validItems) {
+        if (isTubingOrCanosDescription(item.descripcion)) {
+          const rawUnid = parseFloat(item.cantidadUnidades);
+          if (isNaN(rawUnid) || rawUnid <= 0) {
+            showToast(`Ingresa la Cantidad en unidades para ${item.codigo} antes de pasarlo a la lista.`, 'warning');
+            return;
+          }
+        }
+      }
+
+      validItems.forEach(item => {
+        const esTubing = isTubingOrCanosDescription(item.descripcion);
+        multiItemsBuffer.push({
+          codigo: item.codigo,
+          descripcion: item.descripcion,
+          unidad: item.unidad,
+          cantidad: Number(item.cantidadEditar) || 0,
+          cantidadUnidades: esTubing ? Number(item.cantidadUnidades) : null,
+          fromRq: item.rq
+        });
+      });
+
+      activeRqDraftItems = [];
+      renderRqPendingPanel();
+      renderMultiItemTable();
+      showToast(`${validItems.length} ítem(s) del RQ agregados a la lista del despacho.`, 'success');
+    }
+
+    function descontarSaldoRequerimientos(rqNumber, dispatchedItems) {
+      const targetKey = normalizeRqKey(rqNumber);
+      if (!targetKey || !Array.isArray(dispatchedItems) || dispatchedItems.length === 0) return;
+
+      let changed = false;
+      dispatchedItems.forEach(disp => {
+        const dispCode = String(disp.codigo || '').trim().toUpperCase();
+        const qtyDespachada = Number(disp.cantidad) || 0;
+        if (!dispCode || qtyDespachada <= 0) return;
+
+        const reqRow = requerimientosPendientes.find(
+          r => normalizeRqKey(r.rq) === targetKey && String(r.codigo || '').trim().toUpperCase() === dispCode
+        );
+        if (reqRow) {
+          reqRow.cantidadRecibida = (Number(reqRow.cantidadRecibida) || 0) + qtyDespachada;
+          reqRow.cantidadPendiente = Math.max(0, (Number(reqRow.cantidadPedida) || 0) - reqRow.cantidadRecibida);
+          changed = true;
+        }
+      });
+
+      if (changed) {
+        requerimientosPendientes = requerimientosPendientes.filter(r => (Number(r.cantidadPendiente) || 0) > 0);
+        updateRqBadgesAndDatalist();
       }
     }
 
@@ -2347,6 +2832,7 @@
       const uniqueDestinos = [...new Set(despachos.map(d => d.destino.trim()).filter(Boolean))];
       destinosList.innerHTML = uniqueDestinos.map(dest => `<option value="${dest}">`).join('');
 
+      updateRqBadgesAndDatalist();
       syncRegistroActaField();
       syncTubingOrCanosField(document.getElementById('reg-descripcion')?.value || '');
     }
@@ -2486,6 +2972,14 @@
       syncRegistroActaField();
       handleMaterialSelect();
       clearMultiItems();
+      activeRqDraftItems = [];
+      activeRqMatchedNumber = '';
+      renderRqPendingPanel();
+      const hintEl = document.getElementById('reg-rq-hint');
+      if (hintEl) {
+        hintEl.textContent = 'Digita el N° de RQ para ver ítems pendientes';
+        hintEl.className = 'text-[11px] text-gray-500 mt-1';
+      }
     }
 
     function handleGuardarDespacho(e) {
@@ -2506,6 +3000,32 @@
       }
 
       const itemsToSave = [...multiItemsBuffer];
+
+      // Incluir automáticamente los ítems pendientes activos del RQ que tengan cantidad > 0
+      if (activeRqDraftItems.length > 0) {
+        const validRqDrafts = activeRqDraftItems.filter(it => (Number(it.cantidadEditar) || 0) > 0);
+        for (const item of validRqDrafts) {
+          if (isTubingOrCanosDescription(item.descripcion)) {
+            const rawUnid = parseFloat(item.cantidadUnidades);
+            if (isNaN(rawUnid) || rawUnid <= 0) {
+              showToast(`Ingresa la Cantidad en unidades para ${item.codigo} (Tubing/Caños).`, 'warning');
+              return;
+            }
+          }
+        }
+        validRqDrafts.forEach(item => {
+          const esTubing = isTubingOrCanosDescription(item.descripcion);
+          itemsToSave.push({
+            codigo: item.codigo,
+            descripcion: item.descripcion,
+            unidad: item.unidad,
+            cantidad: Number(item.cantidadEditar) || 0,
+            cantidadUnidades: esTubing ? Number(item.cantidadUnidades) : null
+          });
+        });
+      }
+
+      // Incluir también si el usuario llenó manualmente la sección 2
       const currentCodigo = document.getElementById('reg-codigo').value.trim().toUpperCase();
       const currentCantidad = parseFloat(document.getElementById('reg-cantidad').value);
 
@@ -2563,6 +3083,9 @@
           estadoActa
         });
       });
+
+      // Descontar cantidades atendidas del saldo pendiente del RQ
+      descontarSaldoRequerimientos(rq, itemsToSave);
 
       saveAllToStorage();
       showToast(`Se registraron ${itemsToSave.length} ítem(s) de despacho y se sincronizaron con Supabase.`, 'success');
@@ -3290,7 +3813,7 @@
     }
 
     // =========================================================================
-    // 8. EXPORTACIÓN A EXCEL (.xlsx) Y TABLAS MAESTRAS
+    // 8. EXPORTACIÓN A EXCEL (.xlsx), TABLAS MAESTRAS Y PARSEO DE REQUERIMIENTOS
     // =========================================================================
     function exportStyledXlsx(filename, headers, rowsData) {
       try {
@@ -3403,19 +3926,30 @@
     function switchMasterTab(tabName) {
       const panelMat = document.getElementById('master-panel-materiales');
       const panelAreas = document.getElementById('master-panel-areas');
+      const panelRq = document.getElementById('master-panel-requerimientos');
       const btnMat = document.getElementById('tab-btn-materiales');
       const btnAreas = document.getElementById('tab-btn-areas');
+      const btnRq = document.getElementById('tab-btn-requerimientos');
+
+      const activeBtnClass = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slateOps text-white transition';
+      const inactiveBtnClass = 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition';
+
+      panelMat.classList.add('hidden');
+      panelAreas.classList.add('hidden');
+      panelRq.classList.add('hidden');
+      btnMat.className = inactiveBtnClass;
+      btnAreas.className = inactiveBtnClass;
+      btnRq.className = `${inactiveBtnClass} flex items-center gap-1.5`;
 
       if (tabName === 'materiales') {
         panelMat.classList.remove('hidden');
-        panelAreas.classList.add('hidden');
-        btnMat.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slateOps text-white transition';
-        btnAreas.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition';
-      } else {
-        panelMat.classList.add('hidden');
+        btnMat.className = activeBtnClass;
+      } else if (tabName === 'areas') {
         panelAreas.classList.remove('hidden');
-        btnAreas.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slateOps text-white transition';
-        btnMat.className = 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition';
+        btnAreas.className = activeBtnClass;
+      } else if (tabName === 'requerimientos') {
+        panelRq.classList.remove('hidden');
+        btnRq.className = `${activeBtnClass} flex items-center gap-1.5`;
       }
       renderMaestrosTables();
     }
@@ -3679,6 +4213,241 @@
       reader.readAsArrayBuffer(file);
     }
 
+    // =========================================================================
+    // 8B. PARSEO E IMPORTACIÓN DEL ARCHIVO DE REQUERIMIENTOS (.xls BIFF2 / .xlsx)
+    // =========================================================================
+    function isLegacyBiff2Buffer(bytes) {
+      // BIFF2 BOF record starts with 0x09 0x00 0x04 0x00 0x02 0x00
+      return bytes.length >= 8 &&
+        bytes[0] === 0x09 && bytes[1] === 0x00 &&
+        bytes[2] === 0x04 && bytes[3] === 0x00;
+    }
+
+    function parseLegacyBiff2ToRows(bytes) {
+      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const decoder = new TextDecoder('latin1');
+      let pos = 0;
+      const rowsMap = new Map();
+
+      const setCell = (r, c, val) => {
+        let rowArr = rowsMap.get(r);
+        if (!rowArr) {
+          rowArr = [];
+          rowsMap.set(r, rowArr);
+        }
+        rowArr[c] = val;
+      };
+
+      while (pos + 4 <= bytes.length) {
+        const recType = view.getUint16(pos, true);
+        const recLen = view.getUint16(pos + 2, true);
+        const dataStart = pos + 4;
+        if (dataStart + recLen > bytes.length) break;
+
+        if (recType === 0x0004 && recLen >= 8) {
+          // LABEL (BIFF2)
+          const r = view.getUint16(dataStart, true);
+          const c = view.getUint16(dataStart + 2, true);
+          const slen = bytes[dataStart + 7];
+          const str = decoder.decode(bytes.subarray(dataStart + 8, Math.min(dataStart + 8 + slen, dataStart + recLen)));
+          setCell(r, c, str);
+        } else if (recType === 0x0003 && recLen >= 15) {
+          // NUMBER (BIFF2 IEEE-754 float64)
+          const r = view.getUint16(dataStart, true);
+          const c = view.getUint16(dataStart + 2, true);
+          const num = view.getFloat64(dataStart + 7, true);
+          setCell(r, c, num);
+        } else if (recType === 0x0002 && recLen >= 9) {
+          // INTEGER (BIFF2 uint16)
+          const r = view.getUint16(dataStart, true);
+          const c = view.getUint16(dataStart + 2, true);
+          const num = view.getUint16(dataStart + 7, true);
+          setCell(r, c, num);
+        }
+
+        pos = dataStart + recLen;
+      }
+
+      const sortedRowIndices = [...rowsMap.keys()].sort((a, b) => a - b);
+      return sortedRowIndices.map(r => rowsMap.get(r) || []);
+    }
+
+    function findHeaderColumnIndex(headersLower, candidates) {
+      for (const cand of candidates) {
+        const idx = headersLower.indexOf(cand);
+        if (idx !== -1) return idx;
+      }
+      return -1;
+    }
+
+    function handleImportRequerimientosFile(event) {
+      const file = event.target.files?.[0];
+      event.target.value = '';
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const bytes = new Uint8Array(e.target.result);
+          let aoa = [];
+
+          if (isLegacyBiff2Buffer(bytes)) {
+            aoa = parseLegacyBiff2ToRows(bytes);
+          } else {
+            if (typeof XLSX === 'undefined') {
+              showToast('Librería de Excel no disponible.', 'error');
+              return;
+            }
+            const workbook = XLSX.read(bytes, { type: 'array' });
+            const firstSheet = workbook.SheetNames[0];
+            if (!firstSheet) {
+              showToast('El archivo de requerimientos está vacío.', 'error');
+              return;
+            }
+            aoa = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { header: 1, defval: '' });
+          }
+
+          if (!aoa || aoa.length < 2) {
+            showToast('El archivo no contiene registros válidos.', 'error');
+            return;
+          }
+
+          const headersLower = aoa[0].map(h => normalizeSearchText(h));
+          const colRq = findHeaderColumnIndex(headersLower, ['requisicionnumero', 'requisicion numero', 'rq', 'numero rq', 'n° rq', 'nro rq']);
+          const colItem = findHeaderColumnIndex(headersLower, ['item', 'codigo', 'cod', 'codigo material']);
+          const colDesc = findHeaderColumnIndex(headersLower, ['descripcion', 'detalle', 'material']);
+          const colPedida = findHeaderColumnIndex(headersLower, ['cantidadpedida', 'cantidad pedida', 'cant pedida', 'cantidad']);
+          const colRecibida = findHeaderColumnIndex(headersLower, ['cantidadrecibida', 'cantidad recibida', 'cant recibida']);
+
+          if (colRq === -1 || colItem === -1 || colDesc === -1 || colPedida === -1) {
+            showToast('El archivo no tiene las columnas requeridas (RequisicionNumero, Item, Descripcion, CantidadPedida, CantidadRecibida).', 'error');
+            return;
+          }
+
+          // Agrupar por RQ + Código en caso exista más de una secuencia con el mismo código dentro del mismo RQ
+          const groupedMap = new Map();
+
+          for (let i = 1; i < aoa.length; i++) {
+            const row = aoa[i];
+            if (!row) continue;
+
+            const rq = String(row[colRq] ?? '').trim();
+            const codigo = String(row[colItem] ?? '').trim().toUpperCase();
+            const descripcion = String(row[colDesc] ?? '').trim();
+
+            // Solo consideramos ítems que tengan código de artículo (Item) y número de RQ
+            if (!rq || !codigo) continue;
+
+            const pedidaRaw = typeof row[colPedida] === 'number'
+              ? row[colPedida]
+              : parseFloat(String(row[colPedida] ?? '0').replace(',', '.'));
+            const recibidaRaw = colRecibida !== -1
+              ? (typeof row[colRecibida] === 'number'
+                ? row[colRecibida]
+                : parseFloat(String(row[colRecibida] ?? '0').replace(',', '.')))
+              : 0;
+
+            const pedida = isNaN(pedidaRaw) ? 0 : pedidaRaw;
+            const recibida = isNaN(recibidaRaw) ? 0 : recibidaRaw;
+            const pendiente = Math.max(0, Number((pedida - recibida).toFixed(4)));
+
+            if (pendiente <= 0) continue;
+
+            const mapKey = `${normalizeRqKey(rq)}||${codigo}`;
+            if (!groupedMap.has(mapKey)) {
+              groupedMap.set(mapKey, {
+                rq,
+                codigo,
+                descripcion,
+                cantidadPedida: pedida,
+                cantidadRecibida: recibida,
+                cantidadPendiente: pendiente
+              });
+            } else {
+              const existing = groupedMap.get(mapKey);
+              existing.cantidadPedida = Number((existing.cantidadPedida + pedida).toFixed(4));
+              existing.cantidadRecibida = Number((existing.cantidadRecibida + recibida).toFixed(4));
+              existing.cantidadPendiente = Math.max(0, Number((existing.cantidadPedida - existing.cantidadRecibida).toFixed(4)));
+            }
+          }
+
+          requerimientosPendientes = [...groupedMap.values()];
+          const nowStr = new Date().toLocaleString('es-PE');
+          requerimientosMeta = { lastUpdated: nowStr };
+          rqCurrentPage = 1;
+
+          saveLocalOnly();
+          updateRqBadgesAndDatalist();
+          renderMaestrosTables();
+
+          const totalUniqueRqs = new Set(requerimientosPendientes.map(r => r.rq)).size;
+          showToast(
+            `Requerimientos actualizados: ${requerimientosPendientes.length.toLocaleString('es-PE')} ítems pendientes en ${totalUniqueRqs.toLocaleString('es-PE')} RQs.`,
+            'success'
+          );
+        } catch (err) {
+          console.error('Error procesando archivo de requerimientos:', err);
+          showToast('No se pudo leer el archivo de requerimientos. Verifica el formato.', 'error');
+        }
+      };
+
+      reader.readAsArrayBuffer(file);
+    }
+
+    function exportRequerimientosPendientesExcel() {
+      if (requerimientosPendientes.length === 0) {
+        showToast('No hay requerimientos pendientes cargados para exportar.', 'warning');
+        return;
+      }
+      const headers = ['RequisicionNumero', 'Item (Codigo)', 'Descripcion', 'CantidadPedida', 'CantidadRecibida', 'CantidadPendiente'];
+      const rowsData = requerimientosPendientes.map(r => [
+        r.rq,
+        r.codigo,
+        r.descripcion,
+        Number(r.cantidadPedida) || 0,
+        Number(r.cantidadRecibida) || 0,
+        Number(r.cantidadPendiente) || 0
+      ]);
+      exportStyledXlsx(`Requerimientos_Pendientes_${getTodayISO()}.xlsx`, headers, rowsData);
+    }
+
+    function confirmClearRequerimientos() {
+      if (requerimientosPendientes.length === 0) {
+        showToast('La tabla de requerimientos pendientes ya está vacía.', 'warning');
+        return;
+      }
+      showConfirmModal(
+        'Limpiar Requerimientos Pendientes',
+        '¿Estás seguro de eliminar todos los requerimientos pendientes cargados?',
+        () => {
+          requerimientosPendientes = [];
+          requerimientosMeta = { lastUpdated: '' };
+          rqCurrentPage = 1;
+          saveLocalOnly();
+          updateRqBadgesAndDatalist();
+          renderMaestrosTables();
+          showToast('Lista de requerimientos pendientes eliminada.', 'success');
+        }
+      );
+    }
+
+    function handleRqMasterSearchInput() {
+      rqCurrentPage = 1;
+      renderMaestrosTables();
+    }
+
+    function clearRqMasterSearch() {
+      const input = document.getElementById('rq-master-search');
+      if (input) input.value = '';
+      rqCurrentPage = 1;
+      renderMaestrosTables();
+    }
+
+    function changeRqPage(delta) {
+      rqCurrentPage = Math.max(1, rqCurrentPage + delta);
+      renderMaestrosTables();
+    }
+
     function handleSaveArea(e) {
       e.preventDefault();
       const editIdx = parseInt(document.getElementById('area-edit-index').value, 10);
@@ -3898,7 +4667,7 @@
               </td>
               <td class="py-3 px-4 text-center whitespace-nowrap space-x-2">
                 <button type="button" onclick="startEditMaterial(${idx})" class="text-xs font-semibold text-slateOps hover:underline">Editar</button>
-                <button type="button" onclick="confirmDeleteSingleMaterial('${m.codigo.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold transition">Eliminar</button>
+                <button type="button" onclick="confirmDeleteSingleMaterial('${m.codigo.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-red-600 hover:underline">Eliminar</button>
               </td>
             </tr>
           `;
@@ -3924,20 +4693,24 @@
 
       const areaTbody = document.getElementById('maestro-area-tbody');
       if (maestroAreas.length === 0) {
-        areaTbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-gray-400">No hay registros en el Maestro Área Solicitante.</td></tr>';
+        areaTbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-gray-400">No hay registros en Maestro Área Solicitante.</td></tr>';
       } else {
         areaTbody.innerHTML = maestroAreas.map((a, idx) => {
-          const isSel = selectedAreaUids.has(a.uid);
           const isActive = a.activo !== false;
+          const isSel = selectedAreaUids.has(a.uid);
           return `
             <tr class="${isSel ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
               <td class="py-3 px-4 text-center">
-                <input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleSelectArea('${a.uid}')" aria-label="Seleccionar solicitante ${a.nombre} ${a.apellidos}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
+                <input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleSelectArea('${a.uid.replace(/'/g, "\\'")}')" aria-label="Seleccionar ${a.nombre} ${a.apellidos}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
               </td>
-              <td class="py-3 px-4 font-semibold text-gray-800">${a.id}</td>
-              <td class="py-3 px-4 font-medium text-gray-800">${a.nombre}</td>
+              <td class="py-3 px-4 whitespace-nowrap">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${a.id === 'Facilidades' ? 'bg-slateOps/10 text-slateOps' : 'bg-indYellow/30 text-amber-950'}">
+                  ${a.id}
+                </span>
+              </td>
+              <td class="py-3 px-4 font-semibold text-gray-800">${a.nombre}</td>
               <td class="py-3 px-4 font-medium text-gray-800">${a.apellidos}</td>
-              <td class="py-3 px-4 font-mono text-xs font-semibold text-slateOps">${a.cc}</td>
+              <td class="py-3 px-4 font-mono text-xs font-bold text-slateOps">${a.cc}</td>
               <td class="py-3 px-4 text-center">
                 <button type="button" onclick="toggleAreaActivo(${idx})" class="px-2.5 py-1 rounded-full text-xs font-semibold ${isActive ? 'bg-indLime/25 text-green-800' : 'bg-gray-200 text-gray-600'}">
                   ${isActive ? 'Activo' : 'Inactivo'}
@@ -3945,31 +4718,95 @@
               </td>
               <td class="py-3 px-4 text-center whitespace-nowrap space-x-2">
                 <button type="button" onclick="startEditArea(${idx})" class="text-xs font-semibold text-slateOps hover:underline">Editar</button>
-                <button type="button" onclick="confirmDeleteSingleArea('${a.uid}')" class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 text-xs font-semibold transition">Eliminar</button>
+                <button type="button" onclick="confirmDeleteSingleArea('${a.uid.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-red-600 hover:underline">Eliminar</button>
               </td>
             </tr>
           `;
         }).join('');
       }
+
+      renderRequerimientosMasterTable();
+    }
+
+    function renderRequerimientosMasterTable() {
+      const tbody = document.getElementById('maestro-rq-tbody');
+      if (!tbody) return;
+
+      const totalRqs = new Set(requerimientosPendientes.map(r => r.rq)).size;
+      const totalItems = requerimientosPendientes.length;
+      const totalPendienteQty = requerimientosPendientes.reduce((acc, r) => acc + (Number(r.cantidadPendiente) || 0), 0);
+
+      const kpiRqs = document.getElementById('rq-master-kpi-rqs');
+      const kpiItems = document.getElementById('rq-master-kpi-items');
+      const kpiQty = document.getElementById('rq-master-kpi-qty');
+      if (kpiRqs) kpiRqs.textContent = totalRqs.toLocaleString('es-PE');
+      if (kpiItems) kpiItems.textContent = totalItems.toLocaleString('es-PE');
+      if (kpiQty) kpiQty.textContent = formatNumberPE(totalPendienteQty);
+
+      const searchQ = normalizeSearchText(document.getElementById('rq-master-search')?.value || '');
+      const filtered = requerimientosPendientes.filter(r => {
+        if (!searchQ) return true;
+        return normalizeSearchText(r.rq).includes(searchQ) ||
+          normalizeSearchText(r.codigo).includes(searchQ) ||
+          normalizeSearchText(r.descripcion).includes(searchQ);
+      });
+
+      const pageSize = 100;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (rqCurrentPage > totalPages) rqCurrentPage = totalPages;
+      if (rqCurrentPage < 1) rqCurrentPage = 1;
+
+      const startIdx = (rqCurrentPage - 1) * pageSize;
+      const endIdx = Math.min(startIdx + pageSize, filtered.length);
+      const pageRows = filtered.slice(startIdx, endIdx);
+
+      const countEl = document.getElementById('rq-master-count');
+      if (countEl) {
+        countEl.textContent = filtered.length === 0
+          ? `Mostrando 0 de ${totalItems.toLocaleString('es-PE')} registros`
+          : `Mostrando ${startIdx + 1}–${endIdx} de ${filtered.length.toLocaleString('es-PE')} registros`;
+      }
+
+      const pageInfo = document.getElementById('rq-page-info');
+      const prevBtn = document.getElementById('rq-prev-page-btn');
+      const nextBtn = document.getElementById('rq-next-page-btn');
+      if (pageInfo) pageInfo.textContent = `Página ${rqCurrentPage} de ${totalPages} (${filtered.length.toLocaleString('es-PE')} registros)`;
+      if (prevBtn) prevBtn.disabled = rqCurrentPage <= 1 || filtered.length === 0;
+      if (nextBtn) nextBtn.disabled = rqCurrentPage >= totalPages || filtered.length === 0;
+
+      if (pageRows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400">No hay requerimientos pendientes cargados o que coincidan con la búsqueda.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = pageRows.map(r => `
+        <tr class="hover:bg-gray-50 transition">
+          <td class="py-2.5 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${r.rq}</td>
+          <td class="py-2.5 px-4 whitespace-nowrap font-mono text-xs font-semibold text-gray-700">${r.codigo}</td>
+          <td class="py-2.5 px-4 text-gray-700">${r.descripcion}</td>
+          <td class="py-2.5 px-4 whitespace-nowrap text-right text-gray-600">${formatNumberPE(r.cantidadPedida)}</td>
+          <td class="py-2.5 px-4 whitespace-nowrap text-right text-gray-500">${formatNumberPE(r.cantidadRecibida)}</td>
+          <td class="py-2.5 px-4 whitespace-nowrap text-right font-extrabold text-green-800 bg-[#EEF8DC]/50">${formatNumberPE(r.cantidadPendiente)}</td>
+        </tr>
+      `).join('');
     }
 
     function confirmResetDemoData() {
       showConfirmModal(
         'Restaurar Datos de Ejemplo',
-        'Esto reemplazará los datos actuales con los datos iniciales de demostración y los sincronizará con Supabase. ¿Continuar?',
+        '¿Deseas reemplazar las tablas actuales con los datos iniciales de demostración y subirlos a Supabase?',
         () => {
           maestroMateriales = JSON.parse(JSON.stringify(DEFAULT_MATERIALES));
           maestroAreas = JSON.parse(JSON.stringify(DEFAULT_AREAS));
           despachos = JSON.parse(JSON.stringify(DEFAULT_DESPACHOS));
           stockPerforacion = JSON.parse(JSON.stringify(DEFAULT_STOCK_PERFORACION));
-          multiItemsBuffer = [];
           selectedConsultaIds.clear();
           selectedMaterialCodes.clear();
           selectedAreaUids.clear();
           matCurrentPage = 1;
           saveAllToStorage();
-          showToast('Datos de ejemplo restaurados y enviados a Supabase.', 'success');
-          switchView('dashboard');
+          renderMaestrosTables();
+          showToast('Datos de demostración restaurados correctamente.', 'success');
         }
       );
     }
@@ -3977,21 +4814,19 @@
     // =========================================================================
     // 9. INICIALIZACIÓN AL CARGAR LA PÁGINA
     // =========================================================================
-    window.addEventListener('DOMContentLoaded', async () => {
-      const mobileMenuBtn = document.getElementById('mobile-menu-btn');
-      const closeSidebarBtn = document.getElementById('close-sidebar-btn');
-      const sidebar = document.getElementById('sidebar');
-
-      if (mobileMenuBtn && sidebar) {
-        mobileMenuBtn.addEventListener('click', () => sidebar.classList.remove('-translate-x-full'));
-      }
-      if (closeSidebarBtn && sidebar) {
-        closeSidebarBtn.addEventListener('click', () => sidebar.classList.add('-translate-x-full'));
-      }
-
+    document.addEventListener('DOMContentLoaded', () => {
       loadDataFromStorage();
+
+      const sidebar = document.getElementById('sidebar');
+      document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+        sidebar.classList.remove('-translate-x-full');
+      });
+      document.getElementById('close-sidebar-btn')?.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+      });
+
       switchView('dashboard');
-      await loadDataFromSupabase(false);
+      loadDataFromSupabase(false);
     });
   </script>
 </body>
