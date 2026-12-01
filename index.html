@@ -333,9 +333,9 @@
       <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
         <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h3 class="text-base font-bold text-gray-800">Pozos Completados (Área Completación)</h3>
+            <h3 class="text-base font-bold text-gray-800">Pozos con RQ Despachado (Área Completación)</h3>
             <p class="text-xs text-gray-500">
-              Pozos del área Completación que cuentan con los 7 materiales requeridos y su RQ atendido en su totalidad
+              Pozos del área Completación cuyo RQ se encuentra despachado en su totalidad
             </p>
           </div>
           <span id="dash-pozos-count" class="px-3 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold self-start sm:self-auto">
@@ -2103,13 +2103,21 @@
       return normalizeSearchText(area) === 'completacion';
     }
 
-    function isRqCompleted(rqStr) {
+    function isRqDespachadoEnTotalidad(rqStr) {
       const key = normalizeRqKey(rqStr);
       if (!key) return false;
-      const hasPendingLines = requerimientosPendientes.some(
-        r => normalizeRqKey(r.rq) === key && (Number(r.cantidadPendiente) || 0) > 0
-      );
-      if (hasPendingLines) return false;
+      const lines = requerimientosPendientes.filter(r => normalizeRqKey(r.rq) === key);
+      if (lines.length > 0) {
+        return lines.every(r => {
+          const pedida = Number(r.cantidadPedida) || 0;
+          const recibida = Number(r.cantidadRecibida) || 0;
+          const pendiente = Number(r.cantidadPendiente);
+          if (!isNaN(pendiente)) {
+            return pendiente <= 0;
+          }
+          return pedida > 0 && recibida >= pedida;
+        });
+      }
       return true;
     }
 
@@ -2121,7 +2129,7 @@
       const pozosMap = new Map();
 
       periodData.forEach(d => {
-        // Solo considerar registros del área Completación
+        // Condición 1: Solo considerar registros del área Completación
         if (!isCompletacionArea(d.area)) return;
 
         const destinoClean = String(d.destino || '').trim();
@@ -2133,8 +2141,7 @@
             pozo: destinoClean,
             areas: new Set(),
             rqs: new Set(),
-            contratistas: new Set(),
-            matchedKeys: new Set()
+            contratistas: new Set()
           });
         }
 
@@ -2149,37 +2156,26 @@
         if (ciaClean) {
           ciaClean.split('/').map(c => c.trim()).filter(Boolean).forEach(c => entry.contratistas.add(c));
         }
-
-        const descNorm = normalizeSearchText(d.descripcion);
-        POZO_REQUISITOS_MATERIALES.forEach(req => {
-          if (req.test(descNorm)) {
-            entry.matchedKeys.add(req.key);
-          }
-        });
       });
 
-      const totalReq = POZO_REQUISITOS_MATERIALES.length;
-
-      // Solo pozos completados (7/7 materiales) y con su RQ completado
-      const pozosCompletados = [...pozosMap.values()]
+      // Condición 2: El RQ para este pozo debe estar despachado en su totalidad
+      const pozosFiltrados = [...pozosMap.values()]
         .filter(row => {
-          const materialesCompletos = row.matchedKeys.size === totalReq;
           const rqsList = [...row.rqs];
-          const tieneRqYCompletado = rqsList.length > 0 && rqsList.every(rq => isRqCompleted(rq));
-          return materialesCompletos && tieneRqYCompletado;
+          return rqsList.length > 0 && rqsList.every(rq => isRqDespachadoEnTotalidad(rq));
         })
         .sort((a, b) => a.pozo.localeCompare(b.pozo, 'es'));
 
       if (countBadge) {
-        countBadge.textContent = `${pozosCompletados.length} pozo${pozosCompletados.length === 1 ? '' : 's'} completado${pozosCompletados.length === 1 ? '' : 's'}`;
+        countBadge.textContent = `${pozosFiltrados.length} pozo${pozosFiltrados.length === 1 ? '' : 's'}`;
       }
 
-      if (pozosCompletados.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-gray-400 text-sm">No hay pozos del área Completación con materiales y RQ completados en el período seleccionado.</td></tr>';
+      if (pozosFiltrados.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-gray-400 text-sm">No hay pozos del área Completación con RQ despachado en su totalidad en el período seleccionado.</td></tr>';
         return;
       }
 
-      tbody.innerHTML = pozosCompletados.map(row => {
+      tbody.innerHTML = pozosFiltrados.map(row => {
         const areasText = row.areas.size > 0 ? [...row.areas].join(' / ') : 'Completación';
         const rqsText = row.rqs.size > 0 ? [...row.rqs].join(' / ') : '-';
         const ciaText = row.contratistas.size > 0 ? [...row.contratistas].join(' / ') : '-';
@@ -2191,7 +2187,7 @@
             <td class="py-3 px-4 font-mono text-xs font-semibold text-slateOps">${rqsText}</td>
             <td class="py-3 px-4 font-medium text-gray-800">${ciaText}</td>
             <td class="py-3 px-4 text-center whitespace-nowrap">
-              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EEF8DC] text-[#15803D] border border-[#C5E599]">Completado</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EEF8DC] text-[#15803D] border border-[#C5E599]">Despachado Total</span>
             </td>
           </tr>
         `;
