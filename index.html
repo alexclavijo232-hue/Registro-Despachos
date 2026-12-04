@@ -85,8 +85,9 @@
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Modal: ver todos los ítems de un registro (Serie) -->
-  <div id="cons-items-modal" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4" onclick="if(event.target===this) closeConsultaItemsModal()">
-    <div class="bg-white rounded-2xl shadow-xl max-w-5xl w-full max-h-[90vh] flex flex-col border border-gray-200">
+  <div id="cons-items-modal" class="fixed inset-0 bg-black/50 z-40 hidden overflow-y-auto overflow-x-hidden" onclick="if(event.target===this || event.target.dataset.modalWrap) closeConsultaItemsModal()">
+    <div data-modal-wrap="1" class="min-h-full w-full flex p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-xl w-full max-w-5xl m-auto flex flex-col border border-gray-200 overflow-hidden" onclick="event.stopPropagation()">
       <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-gray-200">
         <div>
           <h3 class="text-base font-bold text-gray-800">Ítems del registro <span id="cons-modal-serie" class="font-mono text-slateOps"></span></h3>
@@ -94,8 +95,8 @@
         </div>
         <button type="button" onclick="closeConsultaItemsModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">Cerrar</button>
       </div>
-      <div class="overflow-auto">
-        <table class="w-full text-left border-collapse">
+      <div class="overflow-x-auto max-h-[70vh] overflow-y-auto">
+        <table class="w-full min-w-[640px] text-left border-collapse">
           <thead>
             <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
               <th class="py-3 px-4 font-semibold">#</th>
@@ -110,6 +111,7 @@
           <tbody id="cons-modal-tbody" class="divide-y divide-gray-100 text-sm text-gray-700"></tbody>
         </table>
       </div>
+    </div>
     </div>
   </div>
 
@@ -324,9 +326,9 @@
           <div class="flex items-center justify-between mb-4">
             <div>
               <h3 class="text-base font-bold text-gray-800">Tendencia de Despachos</h3>
-              <p class="text-xs text-gray-500">Evolución de despachos y volumen por semana</p>
+              <p class="text-xs text-gray-500">Despachos registrados por mes</p>
             </div>
-            <span class="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-600 text-xs font-semibold">Tendencia</span>
+            <span class="px-2.5 py-1 rounded-lg bg-gray-100 text-gray-600 text-xs font-semibold">Mensual</span>
           </div>
           <div class="relative h-64 w-full">
             <canvas id="chart-tendencia"></canvas>
@@ -2321,14 +2323,27 @@
         });
       }
 
-      const weekMap = {};
-      periodData.forEach(d => {
-        const key = d.semana || getISOWeekString(d.fecha) || d.fecha;
-        if (!weekMap[key]) weekMap[key] = { count: 0, qty: 0 };
-        weekMap[key].count += 1;
-        weekMap[key].qty += Number(d.cantidad) || 0;
+      // Tendencia mensual: N° de despachos (notas de salida / registros únicos) por mes, sobre todo el histórico
+      const monthBuckets = {};
+      despachos.forEach(d => {
+        const key = String(d.fecha || '').slice(0, 7);
+        if (!/^\d{4}-\d{2}$/.test(key)) return;
+        (monthBuckets[key] = monthBuckets[key] || []).push(d);
       });
-      const sortedWeeks = Object.keys(weekMap).sort();
+      const monthKeys = Object.keys(monthBuckets).sort();
+      const allMonths = [];
+      if (monthKeys.length > 0) {
+        let [y, m] = monthKeys[0].split('-').map(Number);
+        const [yEnd, mEnd] = monthKeys[monthKeys.length - 1].split('-').map(Number);
+        while (y < yEnd || (y === yEnd && m <= mEnd)) {
+          allMonths.push(`${y}-${String(m).padStart(2, '0')}`);
+          m++;
+          if (m > 12) { m = 1; y++; }
+        }
+      }
+      const MESES_ABR = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+      const monthLabels = allMonths.map(k => `${MESES_ABR[Number(k.slice(5)) - 1]} ${k.slice(0, 4)}`);
+      const monthCounts = allMonths.map(k => monthBuckets[k] ? calcularTotalDespachosUnicos(monthBuckets[k]) : 0);
 
       const ctxTend = document.getElementById('chart-tendencia')?.getContext('2d');
       if (ctxTend) {
@@ -2336,33 +2351,33 @@
         chartTendencia = new Chart(ctxTend, {
           type: 'line',
           data: {
-            labels: sortedWeeks,
+            labels: monthLabels,
             datasets: [
               {
-                label: 'N° Despachos',
-                data: sortedWeeks.map(w => weekMap[w].count),
+                label: 'N° de despachos',
+                data: monthCounts,
                 borderColor: '#4B4F54',
                 backgroundColor: 'rgba(75, 79, 84, 0.12)',
-                tension: 0.3,
-                fill: true,
-                yAxisID: 'y'
-              },
-              {
-                label: 'Volumen despachado',
-                data: sortedWeeks.map(w => weekMap[w].qty),
-                borderColor: '#97D700',
-                backgroundColor: 'rgba(151, 215, 0, 0.15)',
-                tension: 0.3,
-                yAxisID: 'y1'
+                borderWidth: 2.5,
+                pointRadius: 5,
+                pointHoverRadius: 7,
+                pointBackgroundColor: '#FFD100',
+                pointBorderColor: '#4B4F54',
+                tension: 0.25,
+                fill: true
               }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} despacho(s)` } }
+            },
             scales: {
-              y: { type: 'linear', position: 'left', beginAtZero: true, ticks: { precision: 0 } },
-              y1: { type: 'linear', position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } }
+              x: { grid: { display: false } },
+              y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Despachos' } }
             }
           }
         });
