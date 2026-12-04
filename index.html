@@ -366,9 +366,9 @@
       <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
         <div class="p-5 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div>
-            <h3 class="text-base font-bold text-gray-800">Pozos con RQ Despachado (Área Completación)</h3>
+            <h3 class="text-base font-bold text-gray-800">Pozos Completados (Área Completación)</h3>
             <p class="text-xs text-gray-500">
-              Pozos del área Completación cuyo RQ se encuentra despachado en su totalidad
+              Pozos del área Completación con despacho completo de: Tubing, Varillas, Vástagos, Centralizadores, Trozos de maniobra, Te prensa, Grampa y Cupla
             </p>
           </div>
           <span id="dash-pozos-count" class="px-3 py-1 rounded-lg bg-gray-100 text-gray-700 text-xs font-semibold self-start sm:self-auto">
@@ -2181,6 +2181,31 @@
       return normalizeSearchText(area) === 'completacion';
     }
 
+    // Materiales obligatorios para considerar un pozo de Completación como "Completado"
+    const MATERIALES_COMPLETACION = [
+      { nombre: 'Tubing',             re: /\btubing\b/ },
+      { nombre: 'Varillas',           re: /\bvarillas?\b/ },
+      { nombre: 'Vástagos',           re: /\bvastagos?\b/ },
+      { nombre: 'Centralizadores',    re: /\bcentralizador(es)?\b/ },
+      { nombre: 'Trozos de maniobra', re: /\btrozos?\b.*\bmaniobras?\b|\bmaniobras?\b.*\btrozos?\b/ },
+      { nombre: 'Te prensa',          re: /\bte+\s+(de\s+)?prensa\b/ },
+      { nombre: 'Grampa',             re: /\bgrampas?\b/ },
+      { nombre: 'Cupla',              re: /\bcuplas?\b/ }
+    ];
+
+    // Devuelve los nombres de los materiales obligatorios que AÚN NO se han despachado al pozo
+    function getMaterialesFaltantesPozo(pozoKey) {
+      const encontrados = new Set();
+      despachos.forEach(d => {
+        if (!isCompletacionArea(d.area)) return;
+        if (String(d.destino || '').trim().toLowerCase() !== pozoKey) return;
+        if (!(Number(d.cantidad) > 0)) return;
+        const desc = normalizeSearchText(d.descripcion);
+        MATERIALES_COMPLETACION.forEach(m => { if (m.re.test(desc)) encontrados.add(m.nombre); });
+      });
+      return MATERIALES_COMPLETACION.map(m => m.nombre).filter(n => !encontrados.has(n));
+    }
+
     function isRqDespachadoEnTotalidad(rqStr) {
       const key = normalizeRqKey(rqStr);
       if (!key) return false;
@@ -2236,12 +2261,10 @@
         }
       });
 
-      // Condición 2: El RQ para este pozo debe estar despachado en su totalidad
+      // Condición 2: Al pozo se le deben haber despachado los 8 materiales obligatorios
+      // (Tubing, Varillas, Vástagos, Centralizadores, Trozos de maniobra, Te prensa, Grampa, Cupla)
       const pozosFiltrados = [...pozosMap.values()]
-        .filter(row => {
-          const rqsList = [...row.rqs];
-          return rqsList.length > 0 && rqsList.every(rq => isRqDespachadoEnTotalidad(rq));
-        })
+        .filter(row => getMaterialesFaltantesPozo(row.pozo.toLowerCase()).length === 0)
         .sort((a, b) => a.pozo.localeCompare(b.pozo, 'es'));
 
       if (countBadge) {
@@ -2249,7 +2272,7 @@
       }
 
       if (pozosFiltrados.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-gray-400 text-sm">No hay pozos del área Completación con RQ despachado en su totalidad en el período seleccionado.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-gray-400 text-sm">No hay pozos del área Completación con todos los materiales despachados (Tubing, Varillas, Vástagos, Centralizadores, Trozos de maniobra, Te prensa, Grampa y Cupla) en el período seleccionado.</td></tr>';
         return;
       }
 
@@ -2265,7 +2288,7 @@
             <td class="py-3 px-4 font-mono text-xs font-semibold text-slateOps">${rqsText}</td>
             <td class="py-3 px-4 font-medium text-gray-800">${ciaText}</td>
             <td class="py-3 px-4 text-center whitespace-nowrap">
-              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EEF8DC] text-[#15803D] border border-[#C5E599]">Despachado Total</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-[#EEF8DC] text-[#15803D] border border-[#C5E599]">Completado</span>
             </td>
           </tr>
         `;
