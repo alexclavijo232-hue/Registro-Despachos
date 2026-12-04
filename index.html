@@ -84,6 +84,35 @@
   <!-- Toast / Notificación flotante -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
+  <!-- Modal: ver todos los ítems de un registro (Serie) -->
+  <div id="cons-items-modal" class="fixed inset-0 bg-black/50 z-40 hidden items-center justify-center p-4" onclick="if(event.target===this) closeConsultaItemsModal()">
+    <div class="bg-white rounded-2xl shadow-xl max-w-5xl w-full max-h-[90vh] flex flex-col border border-gray-200">
+      <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-gray-200">
+        <div>
+          <h3 class="text-base font-bold text-gray-800">Ítems del registro <span id="cons-modal-serie" class="font-mono text-slateOps"></span></h3>
+          <p id="cons-modal-sub" class="text-xs text-gray-500 mt-0.5"></p>
+        </div>
+        <button type="button" onclick="closeConsultaItemsModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">Cerrar</button>
+      </div>
+      <div class="overflow-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
+              <th class="py-3 px-4 font-semibold">#</th>
+              <th class="py-3 px-4 font-semibold">Código</th>
+              <th class="py-3 px-4 font-semibold">Descripción</th>
+              <th class="py-3 px-4 font-semibold">Unidad de medida</th>
+              <th class="py-3 px-4 font-semibold text-right">Cantidad despachada</th>
+              <th class="py-3 px-4 font-semibold text-right">Cantidad en unidades</th>
+              <th class="py-3 px-4 font-semibold text-center">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="cons-modal-tbody" class="divide-y divide-gray-100 text-sm text-gray-700"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal de Confirmación personalizado -->
   <div id="confirm-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
     <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-6 border border-gray-200">
@@ -665,10 +694,15 @@
 
       <!-- SUB-OPCIÓN 1: CONSULTA POR DESTINO / RQ -->
       <div id="consulta-panel-destino-rq" class="space-y-6">
-        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div>
             <label for="cons-select-fecha" class="block text-xs font-semibold text-gray-600 mb-1.5">Seleccionar Fecha</label>
             <input type="date" id="cons-select-fecha" onchange="handleConsultaFilterChange()" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm bg-white focus:border-slateOps focus:outline-none" />
+          </div>
+
+          <div>
+            <label for="cons-search-serie" class="block text-xs font-semibold text-gray-600 mb-1.5">Serie / Nota de salida</label>
+            <input type="text" id="cons-search-serie" oninput="handleConsultaFilterChange()" placeholder="Ej. SD-000012 / ACTA-001" class="w-full rounded-xl border border-gray-300 px-3 py-2 text-sm focus:border-slateOps focus:outline-none" />
           </div>
 
           <div>
@@ -854,21 +888,18 @@
               <thead>
                 <tr class="bg-gray-50 text-gray-600 text-xs uppercase tracking-wider border-b border-gray-200">
                   <th class="py-3 px-4 font-semibold text-center w-10">
-                    <input type="checkbox" id="cons-select-all" onchange="toggleSelectAllConsultaItems(this.checked)" title="Seleccionar todos los visibles" aria-label="Seleccionar todos los ítems visibles" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
+                    <input type="checkbox" id="cons-select-all" onchange="toggleSelectAllConsultaItems(this.checked)" title="Seleccionar todos los visibles" aria-label="Seleccionar todos los registros visibles" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
                   </th>
+                  <th class="py-3 px-4 font-semibold">Serie</th>
                   <th class="py-3 px-4 font-semibold">Fecha</th>
                   <th class="py-3 px-4 font-semibold">Área</th>
                   <th class="py-3 px-4 font-semibold">RQ</th>
                   <th class="py-3 px-4 font-semibold">Destino</th>
                   <th class="py-3 px-4 font-semibold">Contratista (Cía)</th>
-                  <th class="py-3 px-4 font-semibold">Código</th>
-                  <th class="py-3 px-4 font-semibold">Descripción</th>
-                  <th class="py-3 px-4 font-semibold">Unidad de medida</th>
-                  <th class="py-3 px-4 font-semibold text-right">Cantidad despachada</th>
-                  <th class="py-3 px-4 font-semibold text-right">Cantidad en unidades</th>
                   <th class="py-3 px-4 font-semibold">Nota salida/otros</th>
                   <th class="py-3 px-4 font-semibold">Responsable</th>
                   <th class="py-3 px-4 font-semibold text-center">Estado de acta</th>
+                  <th class="py-3 px-4 font-semibold text-center">Ítems</th>
                 </tr>
               </thead>
               <tbody id="cons-table-body" class="divide-y divide-gray-100 text-sm text-gray-700"></tbody>
@@ -1597,6 +1628,16 @@
       return 'Pendiente';
     }
 
+    // Serie: identificador correlativo por registro de despacho (todas las líneas/ítems del mismo registro comparten Serie)
+    function formatSerie(id) {
+      const n = Number(id) || 0;
+      return 'SD-' + String(n).padStart(6, '0');
+    }
+
+    function getDespachoGroupId(d) {
+      return Number(d.despachoId || d.id);
+    }
+
     function normalizeRqKey(rqStr) {
       const raw = String(rqStr || '').trim().toUpperCase();
       if (!raw) return '';
@@ -1685,6 +1726,7 @@
               despHeaderMap.set(parentId, {
                 id: parentId,
                 fecha: d.fecha,
+                serie: d.serie || formatSerie(parentId),
                 semana: d.semana || getISOWeekString(d.fecha),
                 area: d.area,
                 responsable: resp,
@@ -1714,12 +1756,19 @@
           let { error: despErr } = await supabaseClient
             .from('despachos')
             .upsert(headerRows, { onConflict: 'id' });
-          if (despErr && String(despErr.message || '').toLowerCase().includes('contratista')) {
-            const fallbackHeaders = headerRows.map(({ contratista, ...rest }) => rest);
-            const retryRes = await supabaseClient
-              .from('despachos')
-              .upsert(fallbackHeaders, { onConflict: 'id' });
-            despErr = retryRes.error;
+          // Si la tabla aún no tiene alguna columna opcional (contratista / serie), reintenta sin ella
+          let currentHeaders = headerRows;
+          for (const optionalCol of ['contratista', 'serie']) {
+            if (despErr && String(despErr.message || '').toLowerCase().includes(optionalCol)) {
+              currentHeaders = currentHeaders.map(h => {
+                const { [optionalCol]: _omit, ...rest } = h;
+                return rest;
+              });
+              const retryRes = await supabaseClient
+                .from('despachos')
+                .upsert(currentHeaders, { onConflict: 'id' });
+              despErr = retryRes.error;
+            }
           }
           if (despErr) throw despErr;
 
@@ -1814,6 +1863,7 @@
             return {
               id: Number(item.id),
               despachoId: Number(item.despacho_id || item.id),
+              serie: h.serie || formatSerie(item.despacho_id || item.id),
               fecha: h.fecha || getTodayISO(),
               semana: h.semana || getISOWeekString(h.fecha || getTodayISO()),
               area: h.area || '',
@@ -1876,6 +1926,7 @@
         despachos = storedDesp ? JSON.parse(storedDesp) : JSON.parse(JSON.stringify(DEFAULT_DESPACHOS));
         despachos.forEach(d => {
           if (!d.despachoId) d.despachoId = d.id;
+          d.serie = d.serie || formatSerie(d.despachoId);
           d.responsable = normalizeResponsableValue(d.responsable);
           const fallbackEstado = d.estado === 'Completado' ? 'Regularizado' : 'Pendiente';
           d.estadoActa = normalizeEstadoActaValue(d.notaSalida, d.estadoActa || fallbackEstado);
@@ -3160,6 +3211,7 @@
         despachos.unshift({
           id: nextId++,
           despachoId: batchDespachoId,
+          serie: formatSerie(batchDespachoId),
           fecha,
           semana,
           area,
@@ -3182,7 +3234,7 @@
       descontarSaldoRequerimientos(rq, itemsToSave);
 
       saveAllToStorage();
-      showToast(`Se registraron ${itemsToSave.length} ítem(s) de despacho y se sincronizaron con Supabase.`, 'success');
+      showToast(`Serie ${formatSerie(batchDespachoId)}: se registraron ${itemsToSave.length} ítem(s) de despacho y se sincronizaron con Supabase.`, 'success');
       resetRegistroForm();
     }
 
@@ -3219,8 +3271,41 @@
       }
     }
 
+    // Agrupa los ítems filtrados por registro (despachoId / Serie): una línea por registro, aunque tenga varios ítems
+    function getConsultaGroups() {
+      const matchedItems = getConsultaFilteredData();
+      const matchedGroupIds = new Set(matchedItems.map(getDespachoGroupId));
+      const groupsMap = new Map();
+      despachos.forEach(d => {
+        const gid = getDespachoGroupId(d);
+        if (!matchedGroupIds.has(gid)) return;
+        if (!groupsMap.has(gid)) groupsMap.set(gid, []);
+        groupsMap.get(gid).push(d);
+      });
+      const groups = [...groupsMap.entries()].map(([gid, items]) => {
+        const sorted = [...items].sort((a, b) => a.id - b.id);
+        const head = sorted[0];
+        const estadoActa = normalizeEstadoActaValue(head.notaSalida, head.estadoActa);
+        return {
+          gid,
+          serie: head.serie || formatSerie(gid),
+          fecha: head.fecha,
+          area: head.area,
+          rq: head.rq,
+          destino: head.destino,
+          contratista: head.contratista || '',
+          notaSalida: head.notaSalida || '',
+          responsable: normalizeResponsableValue(head.responsable),
+          estadoActa,
+          items: sorted
+        };
+      });
+      groups.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.gid - a.gid);
+      return { groups, matchedItems };
+    }
+
     function getConsultaPageData() {
-      const rows = getConsultaFilteredData();
+      const rows = getConsultaGroups().groups;
       const raw = document.getElementById('cons-page-size')?.value || '25';
       const pageSize = raw === 'ALL' ? Math.max(1, rows.length) : Math.max(1, parseInt(raw, 10) || 25);
       const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
@@ -3251,6 +3336,7 @@
     function getConsultaFilteredData() {
       const fechaFilter = document.getElementById('cons-select-fecha')?.value || '';
       const codigoSearch = (document.getElementById('cons-search-codigo')?.value || '').trim().toLowerCase();
+      const serieSearch = (document.getElementById('cons-search-serie')?.value || '').trim().toLowerCase();
       const rqSearch = (document.getElementById('cons-search-rq')?.value || '').trim().toLowerCase();
       const actaFilter = document.getElementById('cons-filter-acta')?.value || '';
 
@@ -3259,9 +3345,12 @@
           const matchFecha = !fechaFilter || d.fecha === fechaFilter;
           const matchCodigo = !codigoSearch || String(d.codigo || '').toLowerCase().includes(codigoSearch);
           const matchRq = !rqSearch || String(d.rq || '').toLowerCase().includes(rqSearch);
+          const matchSerie = !serieSearch
+            || String(d.serie || formatSerie(getDespachoGroupId(d))).toLowerCase().includes(serieSearch)
+            || String(d.notaSalida || '').toLowerCase().includes(serieSearch);
           const estadoActaItem = normalizeEstadoActaValue(d.notaSalida, d.estadoActa);
           const matchActa = !actaFilter || estadoActaItem === actaFilter;
-          return matchFecha && matchCodigo && matchRq && matchActa;
+          return matchFecha && matchCodigo && matchRq && matchSerie && matchActa;
         })
         .sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
     }
@@ -3294,6 +3383,39 @@
       showToast(`Estado de acta actualizado a "${item.estadoActa}".`, 'success');
     }
 
+    function handleInlineEstadoActaChangeGroup(gid, newEstado, selectEl = null) {
+      const groupItems = despachos.filter(d => getDespachoGroupId(d) === gid);
+      if (groupItems.length === 0) return;
+      let finalEstado = '-';
+      groupItems.forEach(item => {
+        item.estadoActa = isActaNotaSalida(item.notaSalida)
+          ? (newEstado === 'Regularizado' ? 'Regularizado' : 'Pendiente')
+          : '-';
+        finalEstado = item.estadoActa;
+      });
+      if (selectEl && finalEstado !== '-') {
+        selectEl.className = `rounded-lg border px-2 py-1 text-xs font-semibold ${getEstadoActaBadgeClasses(finalEstado)} focus:border-slateOps focus:outline-none cursor-pointer transition-colors`;
+      }
+      saveAllToStorage();
+      if (selectedConsultaIds.size === 1) {
+        const [onlyId] = [...selectedConsultaIds];
+        if (groupItems.some(i => i.id === onlyId)) {
+          const editActaSel = document.getElementById('cons-edit-estado-acta');
+          if (editActaSel) editActaSel.value = finalEstado;
+        }
+      }
+      renderConsultaView();
+      showToast(`Estado de acta del registro actualizado a "${finalEstado}".`, 'success');
+    }
+
+    function toggleSelectConsultaGroup(gid) {
+      const ids = despachos.filter(d => getDespachoGroupId(d) === gid).map(d => d.id);
+      const allSelected = ids.length > 0 && ids.every(id => selectedConsultaIds.has(id));
+      ids.forEach(id => allSelected ? selectedConsultaIds.delete(id) : selectedConsultaIds.add(id));
+      syncConsultaSelectionUI();
+      renderConsultaView();
+    }
+
     function toggleSelectConsultaItem(id) {
       if (selectedConsultaIds.has(id)) {
         selectedConsultaIds.delete(id);
@@ -3305,12 +3427,13 @@
     }
 
     function toggleSelectAllConsultaItems(checked) {
-      const visibleRows = getConsultaPageData().pageRows;
-      if (checked) {
-        visibleRows.forEach(d => selectedConsultaIds.add(d.id));
-      } else {
-        visibleRows.forEach(d => selectedConsultaIds.delete(d.id));
-      }
+      const visibleGroups = getConsultaPageData().pageRows;
+      visibleGroups.forEach(g => {
+        g.items.forEach(it => {
+          if (checked) selectedConsultaIds.add(it.id);
+          else selectedConsultaIds.delete(it.id);
+        });
+      });
       syncConsultaSelectionUI();
       renderConsultaView();
     }
@@ -3556,6 +3679,23 @@
         observaciones
       };
 
+      // Los datos de cabecera pertenecen al registro (Serie): se replican en todos sus ítems
+      const gidEdit = getDespachoGroupId(despachos[idx]);
+      despachos.forEach(d => {
+        if (d.id !== id && getDespachoGroupId(d) === gidEdit) {
+          d.fecha = fecha;
+          d.semana = semana;
+          d.area = area;
+          d.responsable = responsable;
+          d.rq = rq;
+          d.destino = destino;
+          d.contratista = contratista;
+          d.notaSalida = notaSalida;
+          d.estadoActa = estadoActa;
+          d.observaciones = observaciones;
+        }
+      });
+
       saveAllToStorage();
       renderConsultaView();
       showToast('Ítem actualizado y sincronizado con Supabase.', 'success');
@@ -3563,6 +3703,7 @@
 
     function renderConsultaView() {
       const { rows, pageRows, totalPages, start, end } = getConsultaPageData();
+      const { matchedItems } = getConsultaGroups();
       const tbody = document.getElementById('cons-table-body');
 
       const existingIds = new Set(despachos.map(d => d.id));
@@ -3571,8 +3712,8 @@
       });
       syncConsultaSelectionUI();
 
-      const totalQty = calcularCantidadAcumulada(rows);
-      const uniqueRQs = new Set(rows.map(d => d.rq.trim().toLowerCase()).filter(Boolean)).size;
+      const totalQty = calcularCantidadAcumulada(matchedItems);
+      const uniqueRQs = new Set(rows.map(g => String(g.rq || '').trim().toLowerCase()).filter(Boolean)).size;
 
       document.getElementById('cons-kpi-count').textContent = rows.length.toLocaleString('es-PE');
       document.getElementById('cons-kpi-qty').textContent = formatNumberPE(totalQty);
@@ -3580,7 +3721,7 @@
 
       const selectAllCb = document.getElementById('cons-select-all');
       if (selectAllCb) {
-        selectAllCb.checked = pageRows.length > 0 && pageRows.every(r => selectedConsultaIds.has(r.id));
+        selectAllCb.checked = pageRows.length > 0 && pageRows.every(g => g.items.every(it => selectedConsultaIds.has(it.id)));
       }
 
       const consCount = document.getElementById('cons-search-count');
@@ -3597,47 +3738,108 @@
       if (consNext) consNext.disabled = consCurrentPage >= totalPages || rows.length === 0;
 
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="14" class="py-8 text-center text-gray-400 text-sm">No hay despachos que coincidan con el criterio de búsqueda.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="11" class="py-8 text-center text-gray-400 text-sm">No hay despachos que coincidan con el criterio de búsqueda.</td></tr>';
+        refreshConsultaItemsModal();
         return;
       }
 
-      tbody.innerHTML = pageRows.map(d => {
-        const isSelected = selectedConsultaIds.has(d.id);
-        const esActa = isActaNotaSalida(d.notaSalida);
-        const estadoActa = normalizeEstadoActaValue(d.notaSalida, d.estadoActa);
+      tbody.innerHTML = pageRows.map(g => {
+        const selectedCount = g.items.filter(it => selectedConsultaIds.has(it.id)).length;
+        const isSelected = selectedCount === g.items.length;
+        const esActa = isActaNotaSalida(g.notaSalida);
+        const estadoActa = g.estadoActa;
 
         const estadoActaCell = esActa
-          ? `<select onchange="handleInlineEstadoActaChange(${d.id}, this.value, this)" aria-label="Estado de acta para ${d.codigo}" class="rounded-lg border px-2 py-1 text-xs font-semibold ${getEstadoActaBadgeClasses(estadoActa)} focus:border-slateOps focus:outline-none cursor-pointer transition-colors">
+          ? `<select onchange="handleInlineEstadoActaChangeGroup(${g.gid}, this.value, this)" aria-label="Estado de acta de la serie ${g.serie}" class="rounded-lg border px-2 py-1 text-xs font-semibold ${getEstadoActaBadgeClasses(estadoActa)} focus:border-slateOps focus:outline-none cursor-pointer transition-colors">
                <option value="Pendiente" ${estadoActa === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
                <option value="Regularizado" ${estadoActa === 'Regularizado' ? 'selected' : ''}>Regularizado</option>
              </select>`
           : `<span class="text-xs font-semibold text-gray-400">-</span>`;
 
         return `
-          <tr class="${isSelected ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
+          <tr class="${selectedCount > 0 ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
             <td class="py-3 px-4 text-center">
-              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelectConsultaItem(${d.id})" aria-label="Seleccionar ítem ${d.codigo}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
+              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelectConsultaGroup(${g.gid})" aria-label="Seleccionar registro ${g.serie}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
             </td>
-            <td class="py-3 px-4 whitespace-nowrap font-medium text-gray-800">${d.fecha}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${g.serie}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-medium text-gray-800">${g.fecha}</td>
             <td class="py-3 px-4 whitespace-nowrap">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${d.area === 'Facilidades' ? 'bg-slateOps/10 text-slateOps' : 'bg-indYellow/25 text-amber-900'}">
-                ${d.area}
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${g.area === 'Facilidades' ? 'bg-slateOps/10 text-slateOps' : 'bg-indYellow/25 text-amber-900'}">
+                ${g.area}
               </span>
             </td>
-            <td class="py-3 px-4 whitespace-nowrap font-semibold text-gray-700">${d.rq}</td>
-            <td class="py-3 px-4 font-medium text-gray-800">${d.destino}</td>
-            <td class="py-3 px-4 text-gray-700">${d.contratista || '-'}</td>
-            <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${d.codigo}</td>
-            <td class="py-3 px-4 text-gray-600">${d.descripcion}</td>
-            <td class="py-3 px-4 whitespace-nowrap text-xs font-semibold text-gray-500">${d.unidad}</td>
-            <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-gray-800">${d.cantidad}</td>
-            <td class="py-3 px-4 whitespace-nowrap text-right font-semibold text-slateOps">${d.cantidadUnidades != null ? d.cantidadUnidades : '-'}</td>
-            <td class="py-3 px-4 text-gray-600">${d.notaSalida || '-'}</td>
-            <td class="py-3 px-4 whitespace-nowrap font-medium text-gray-800">${normalizeResponsableValue(d.responsable)}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-semibold text-gray-700">${g.rq}</td>
+            <td class="py-3 px-4 font-medium text-gray-800">${g.destino}</td>
+            <td class="py-3 px-4 text-gray-700">${g.contratista || '-'}</td>
+            <td class="py-3 px-4 text-gray-600">${g.notaSalida || '-'}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-medium text-gray-800">${g.responsable}</td>
             <td class="py-3 px-4 whitespace-nowrap text-center">${estadoActaCell}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-center">
+              <button type="button" onclick="openConsultaItemsModal(${g.gid})" aria-label="Ver ítems de la serie ${g.serie}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slateOps/30 bg-white text-slateOps text-xs font-semibold hover:bg-slateOps hover:text-white transition">
+                Ver
+                <span class="px-1.5 py-0.5 rounded-full bg-indYellow/40 text-slateDark text-[10px] font-extrabold">${g.items.length}</span>
+              </button>
+            </td>
           </tr>
         `;
       }).join('');
+
+      refreshConsultaItemsModal();
+    }
+
+    // ---- Modal "Ver": todos los ítems de un registro (Serie) ----
+    let activeConsultaModalGid = null;
+
+    function openConsultaItemsModal(gid) {
+      activeConsultaModalGid = gid;
+      const modal = document.getElementById('cons-items-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      refreshConsultaItemsModal();
+    }
+
+    function closeConsultaItemsModal() {
+      activeConsultaModalGid = null;
+      const modal = document.getElementById('cons-items-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function refreshConsultaItemsModal() {
+      if (activeConsultaModalGid == null) return;
+      const items = despachos
+        .filter(d => getDespachoGroupId(d) === activeConsultaModalGid)
+        .sort((a, b) => a.id - b.id);
+      if (items.length === 0) {
+        closeConsultaItemsModal();
+        return;
+      }
+      const head = items[0];
+      document.getElementById('cons-modal-serie').textContent = head.serie || formatSerie(activeConsultaModalGid);
+      document.getElementById('cons-modal-sub').textContent =
+        `${head.fecha} · ${head.area} · RQ ${head.rq} · ${head.destino}${head.notaSalida ? ' · ' + head.notaSalida : ''} · ${items.length} ítem(s)`;
+      document.getElementById('cons-modal-tbody').innerHTML = items.map((d, i) => `
+        <tr class="hover:bg-gray-50 transition">
+          <td class="py-3 px-4 text-gray-500">${i + 1}</td>
+          <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${d.codigo}</td>
+          <td class="py-3 px-4 text-gray-600">${d.descripcion}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-xs font-semibold text-gray-500">${d.unidad}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-gray-800">${d.cantidad}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-right font-semibold text-slateOps">${d.cantidadUnidades != null ? d.cantidadUnidades : '-'}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-center">
+            <button type="button" onclick="editConsultaItemFromModal(${d.id})" class="px-2.5 py-1 rounded-lg border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-100 transition">Editar</button>
+            <button type="button" onclick="confirmDeleteSingleConsultaItem(${d.id})" class="px-2.5 py-1 rounded-lg border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50 transition">Eliminar</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function editConsultaItemFromModal(id) {
+      closeConsultaItemsModal();
+      selectedConsultaIds = new Set([id]);
+      syncConsultaSelectionUI();
+      renderConsultaView();
+      document.getElementById('cons-edit-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
 
     // =========================================================================
@@ -4042,11 +4244,12 @@
       }
 
       const headers = [
-        'Fecha', 'Área', 'RQ', 'Destino', 'Contratista (Cía)', 'Código', 'Descripción',
+        'Serie', 'Fecha', 'Área', 'RQ', 'Destino', 'Contratista (Cía)', 'Código', 'Descripción',
         'Unidad de medida', 'Cantidad despachada', 'Cantidad en unidades',
         'Nota salida/otros', 'Responsable', 'Estado de acta'
       ];
       const rowsData = rows.map(d => [
+        d.serie || formatSerie(getDespachoGroupId(d)),
         d.fecha,
         d.area,
         d.rq,
