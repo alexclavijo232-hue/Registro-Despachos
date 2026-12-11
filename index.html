@@ -84,7 +84,39 @@
   <!-- Toast / Notificación flotante -->
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
-  <!-- Modal: ver todos los ítems de un registro (Serie) -->
+  <!-- Modal: Notas del Stock Físico (Factores) -->
+  <div id="stockm-notes-modal" class="fixed inset-0 bg-black/50 z-50 hidden overflow-y-auto overflow-x-hidden" onclick="if(event.target===this || event.target.dataset.modalWrap) closeStockmNotesModal()">
+    <div data-modal-wrap="1" class="min-h-full w-full flex p-3 sm:p-6">
+      <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg m-auto flex flex-col border border-gray-200 overflow-hidden" onclick="event.stopPropagation()">
+        <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-gray-200">
+          <div>
+            <h3 class="text-base font-bold text-gray-800">Notas de Stock Físico — <span id="sm-notes-code" class="font-mono text-slateOps"></span></h3>
+            <p id="sm-notes-desc" class="text-xs text-gray-500 mt-0.5"></p>
+          </div>
+          <button type="button" onclick="closeStockmNotesModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">Cerrar</button>
+        </div>
+
+        <div class="p-5 space-y-4">
+          <form onsubmit="handleAddStockmNote(event)" class="flex gap-2">
+            <input
+              type="text"
+              id="sm-note-input"
+              required
+              placeholder="Escribe una nota sobre el stock físico..."
+              class="flex-1 rounded-xl border border-gray-300 px-3.5 py-2 text-sm focus:border-slateOps focus:outline-none"
+            />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-indLime text-slateDark font-bold text-xs hover:brightness-95 transition shrink-0">
+              + Agregar nota
+            </button>
+          </form>
+
+          <div id="sm-notes-list" class="space-y-2 max-h-64 overflow-y-auto"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: ver todos los ítems de un registro / Nota de salida -->
   <div id="cons-items-modal" class="fixed inset-0 bg-black/50 z-40 hidden overflow-y-auto overflow-x-hidden" onclick="if(event.target===this || event.target.dataset.modalWrap) closeConsultaItemsModal()">
     <div data-modal-wrap="1" class="min-h-full w-full flex p-3 sm:p-6">
     <div class="bg-white rounded-2xl shadow-xl w-full max-w-5xl m-auto flex flex-col border border-gray-200 overflow-hidden" onclick="event.stopPropagation()">
@@ -168,7 +200,7 @@
         </button>
       </div>
 
-      <!-- Menú de 4 secciones -->
+      <!-- Menú de secciones -->
       <nav class="p-4 space-y-1.5">
         <button onclick="switchView('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium transition text-left bg-indYellow text-slateDark font-semibold shadow-sm">
           <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -195,7 +227,7 @@
           <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 7h18M3 7v10a1 1 0 001 1h16a1 1 0 001-1V7M3 7l2-3h14l2 3M7 11v3m4-3v2m4-2v3m4-3v2"></path>
           </svg>
-          <span>Control de stock - materiales en metros</span>
+          <span>Control de stock</span>
         </button>
 
         <button onclick="switchView('maestros')" data-nav="maestros" class="nav-btn w-full flex items-center gap-3 px-3.5 py-3 rounded-xl text-sm font-medium text-gray-200 hover:bg-slateDark hover:text-white transition text-left">
@@ -679,13 +711,13 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- VISTA 3: CONSULTAR (Destino/RQ)                                     -->
+    <!-- VISTA 3: CONSULTAR (Agrupado por Nota salida/otros)                 -->
     <!-- =================================================================== -->
     <section id="view-consulta" class="view-section hidden space-y-6">
       <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h2 class="text-xl sm:text-2xl font-bold text-gray-800">Consultar</h2>
-          <p class="text-sm text-gray-500">Consulta despachos por Código / RQ / Acta</p>
+          <p class="text-sm text-gray-500">Despachos agrupados por Nota salida/otros · Consulta por Código / RQ / Acta</p>
         </div>
         <button id="cons-export-btn" onclick="handleExportConsultar()" class="px-4 py-2.5 rounded-xl bg-slateOps text-white text-sm font-semibold hover:bg-slateDark transition flex items-center justify-center gap-2 shadow-sm">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -900,7 +932,6 @@
                   <th class="py-3 px-4 font-semibold">Destino</th>
                   <th class="py-3 px-4 font-semibold">Contratista (Cía)</th>
                   <th class="py-3 px-4 font-semibold">Nota salida/otros</th>
-                  <th class="py-3 px-4 font-semibold">Responsable</th>
                   <th class="py-3 px-4 font-semibold text-center">Estado de acta</th>
                   <th class="py-3 px-4 font-semibold text-center">Ítems</th>
                 </tr>
@@ -924,13 +955,13 @@
     </section>
 
     <!-- =================================================================== -->
-    <!-- VISTA: CONTROL DE STOCK - MATERIALES EN METROS (Factores y Movimientos) -->
+    <!-- VISTA: CONTROL DE STOCK (Factores y Control de movimientos)        -->
     <!-- =================================================================== -->
     <section id="view-stockm" class="view-section hidden space-y-6">
       <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h2 class="text-xl sm:text-2xl font-bold text-gray-800">Control de stock - materiales en metros</h2>
-          <p class="text-sm text-gray-500">Calcula el factor de longitud por código y controla el stock actual según las salidas de despacho</p>
+          <h2 class="text-xl sm:text-2xl font-bold text-gray-800">Control de stock</h2>
+          <p class="text-sm text-gray-500">Calcula el factor de longitud por código, registra notas en el stock físico y controla movimientos</p>
         </div>
         <button type="button" onclick="exportStockmExcel()" class="px-4 py-2.5 rounded-xl bg-slateOps text-white text-sm font-semibold hover:bg-slateDark transition flex items-center justify-center gap-2 shadow-sm">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -951,7 +982,7 @@
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-gray-100 pb-3">
             <div>
               <h3 class="text-base font-bold text-gray-800">Agregar código</h3>
-              <p class="text-xs text-gray-500">Después de agregarlo, digita el Stock físico y el Stock sistema (MT) en la tabla.</p>
+              <p class="text-xs text-gray-500">Después de agregarlo, digita el Stock físico (y sus notas si deseas) y el Stock sistema (MT) en la tabla.</p>
             </div>
             <span class="text-xs font-semibold text-slateOps bg-indYellow/30 px-3 py-1 rounded-lg">Longitud/Factor = Stock sistema / Stock físico</span>
           </div>
@@ -985,6 +1016,7 @@
                   <th class="py-3 px-4 font-semibold">Descripción</th>
                   <th class="py-3 px-4 font-semibold text-right">Longitud/Factor</th>
                   <th class="py-3 px-4 font-semibold text-right">Stock físico</th>
+                  <th class="py-3 px-4 font-semibold text-center">Notas stock físico</th>
                   <th class="py-3 px-4 font-semibold text-right">Stock sistema (MT)</th>
                   <th class="py-3 px-4 font-semibold text-center">Eliminar</th>
                 </tr>
@@ -998,7 +1030,7 @@
       <!-- OPCIÓN 2: CONTROL DE MOVIMIENTOS -->
       <div id="stockm-panel-movimientos" class="hidden space-y-6">
         <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-          <p class="text-xs text-gray-500">Los códigos se agregan en <strong>Factores</strong>. Las salidas se toman de la Cantidad en unidades de los despachos registrados.</p>
+          <p class="text-xs text-gray-500"><strong>Cant. unidades</strong> se obtiene de <strong>Stock físico</strong> (Factores). Las salidas se toman de los despachos registrados.</p>
           <span class="text-xs font-semibold text-slateOps bg-indYellow/30 px-3 py-1 rounded-lg">Stock actual = Cant. unidades - Salidas</span>
         </div>
         <div class="bg-white rounded-2xl shadow-sm border border-gray-200 overflow-hidden">
@@ -1575,7 +1607,7 @@
     let maestroMateriales = [];
     let maestroAreas = [];
     let despachos = [];
-    let stockMetros = []; // Control de stock - materiales en metros: [{ codigo, stockFisico, stockSistema }]
+    let stockMetros = []; // Control de stock: [{ codigo, stockFisico, stockSistema, notas: [{ id, texto, fecha }] }]
     let requerimientosPendientes = [];
     let requerimientosMeta = { lastUpdated: '' };
     let rqsCompletadosSet = new Set();
@@ -1613,7 +1645,7 @@
       return 'Pendiente';
     }
 
-    // Serie: identificador correlativo por registro de despacho (todas las líneas/ítems del mismo registro comparten Serie)
+    // Serie: identificador correlativo por registro de despacho
     function formatSerie(id) {
       const n = Number(id) || 0;
       return 'SD-' + String(n).padStart(6, '0');
@@ -1623,7 +1655,13 @@
       return Number(d.despachoId || d.id);
     }
 
-    // Próxima Serie que se generará al guardar un nuevo despacho (consecutiva a las existentes)
+    // Clave de agrupación en Consultar: agrupa por Nota salida/otros si existe; si no, por despachoId
+    function getConsultaNotaKey(d) {
+      const notaClean = String(d.notaSalida || '').trim().toLowerCase();
+      if (notaClean) return `nota:${notaClean}`;
+      return `gid:${getDespachoGroupId(d)}`;
+    }
+
     function getNextSerie() {
       const totalRegistros = new Set(despachos.map(d => getDespachoGroupId(d))).size;
       return formatSerie(totalRegistros + 1);
@@ -1634,8 +1672,6 @@
       if (el) el.textContent = getNextSerie();
     }
 
-    // Reasigna la Serie de forma estrictamente consecutiva (SD-000001, SD-000002, ...) según el orden de creación
-    // de cada registro (despachoId ascendente). Todas las líneas de un mismo registro comparten la misma Serie.
     function renumberSeries() {
       const gids = [...new Set(despachos.map(d => getDespachoGroupId(d)))].sort((a, b) => a - b);
       const serieByGid = new Map(gids.map((gid, idx) => [gid, formatSerie(idx + 1)]));
@@ -1762,7 +1798,6 @@
           let { error: despErr } = await supabaseClient
             .from('despachos')
             .upsert(headerRows, { onConflict: 'id' });
-          // Si la tabla aún no tiene alguna columna opcional (contratista / serie), reintenta sin ella
           let currentHeaders = headerRows;
           for (const optionalCol of ['contratista', 'serie']) {
             if (despErr && String(despErr.message || '').toLowerCase().includes(optionalCol)) {
@@ -1896,7 +1931,7 @@
           saveLocalOnly();
           switchView(activeViewName);
           if (showFeedback) {
-            showToast(`Datos descargados desde Supabase (${maestroMateriales.length.toLocaleString('es-PE')} materiales).`, 'success');
+            showToast(`Datos descargados desde Supabase (${formatNumberComma(maestroMateriales.length)} materiales).`, 'success');
           }
         } else if (showFeedback) {
           showToast('Supabase está vacío aún. Usa "Subir Todo a Supabase" para cargar tus tablas.', 'warning');
@@ -1913,6 +1948,23 @@
     // =========================================================================
     // 3. PERSISTENCIA LOCAL (localStorage) Y UTILIDADES GENERALES
     // =========================================================================
+    function normalizeStockmNotes(rawNotes) {
+      if (!Array.isArray(rawNotes)) return [];
+      return rawNotes
+        .map((n, idx) => {
+          if (typeof n === 'string') {
+            const t = n.trim();
+            return t ? { id: `note-${idx + 1}`, texto: t, fecha: '' } : null;
+          }
+          if (n && typeof n === 'object') {
+            const t = String(n.texto || n.text || '').trim();
+            return t ? { id: n.id || `note-${idx + 1}-${Date.now()}`, texto: t, fecha: n.fecha || '' } : null;
+          }
+          return null;
+        })
+        .filter(Boolean);
+    }
+
     function loadDataFromStorage() {
       try {
         const storedMat = localStorage.getItem(STORAGE_KEYS.MATERIALES);
@@ -1943,7 +1995,8 @@
         stockMetros = (Array.isArray(parsedMetros) ? parsedMetros : []).map(item => ({
           codigo: String(item.codigo || '').trim().toUpperCase(),
           stockFisico: item.stockFisico === null || item.stockFisico === '' || item.stockFisico === undefined ? null : Number(item.stockFisico),
-          stockSistema: item.stockSistema === null || item.stockSistema === '' || item.stockSistema === undefined ? null : Number(item.stockSistema)
+          stockSistema: item.stockSistema === null || item.stockSistema === '' || item.stockSistema === undefined ? null : Number(item.stockSistema),
+          notas: normalizeStockmNotes(item.notas || item.notasFisico)
         })).filter(item => item.codigo);
 
         const storedRq = localStorage.getItem(STORAGE_KEYS.REQUERIMIENTOS);
@@ -2052,11 +2105,35 @@
       return `${y}-${m}-${d}`;
     }
 
+    // Separador de miles "," en todo el sistema (y "." para decimales si aplica)
+    function formatNumberComma(val, maxDecimals = null) {
+      const num = Number(val);
+      if (isNaN(num)) return '0';
+      const isInt = Number.isInteger(num);
+      const opts = isInt
+        ? { minimumFractionDigits: 0, maximumFractionDigits: 0 }
+        : {
+            minimumFractionDigits: 0,
+            maximumFractionDigits: maxDecimals != null ? maxDecimals : 2
+          };
+      const parts = num.toFixed(isInt ? 0 : (maxDecimals != null ? maxDecimals : 2)).split('.');
+      let intPart = parts[0];
+      if (!isInt && maxDecimals == null) {
+        intPart = Math.trunc(num).toString();
+      }
+      const sign = intPart.startsWith('-') ? '-' : '';
+      const unsignedInt = intPart.replace(/^-/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      if (isInt) return sign + unsignedInt;
+
+      let decPart = (parts[1] || '').replace(/0+$/, '');
+      if (maxDecimals != null) {
+        decPart = (parts[1] || '').replace(/0+$/, '');
+      }
+      return decPart ? `${sign}${unsignedInt}.${decPart}` : `${sign}${unsignedInt}`;
+    }
+
     function formatNumberPE(val) {
-      const num = Number(val) || 0;
-      return Number.isInteger(num)
-        ? num.toLocaleString('es-PE')
-        : num.toLocaleString('es-PE', { maximumFractionDigits: 2 });
+      return formatNumberComma(val, 2);
     }
 
     // =========================================================================
@@ -2099,16 +2176,6 @@
     // =========================================================================
     // 5. DASHBOARD / INDICADORES, GRÁFICOS Y TABLA DE POZOS
     // =========================================================================
-    const POZO_REQUISITOS_MATERIALES = [
-      { key: 'tubing', label: 'Tubing', test: desc => /\btubing\b/.test(desc) },
-      { key: 'varillas', label: 'Varillas', test: desc => /\bvarilla[s]?\b/.test(desc) },
-      { key: 'trozos_maniobra', label: 'Trozos de maniobra', test: desc => /\btrozo[s]?\s+de\s+maniobra\b|\btrozo[s]?\s+maniobra\b/.test(desc) },
-      { key: 'centralizadores', label: 'Centralizadores', test: desc => /\bcentralizador(es)?\b/.test(desc) },
-      { key: 'te_prensa', label: 'Te prensa', test: desc => /\bte\s+prensa\b|\btee\s+prensa\b/.test(desc) },
-      { key: 'grapa', label: 'Grapa', test: desc => /\bgrapa[s]?\b/.test(desc) },
-      { key: 'vastago', label: 'Vástago', test: desc => /\bvastago[s]?\b/.test(desc) }
-    ];
-
     function initDashboardFilters() {
       const periodSelect = document.getElementById('dashboard-period-filter');
       const currentPeriod = periodSelect.value;
@@ -2188,7 +2255,6 @@
       return normalizeSearchText(area) === 'completacion';
     }
 
-    // Materiales obligatorios para considerar un pozo de Completación como "Completado"
     const MATERIALES_COMPLETACION = [
       { nombre: 'Tubing',             re: /\btubing\b/ },
       { nombre: 'Varillas',           re: /\bvarillas?\b/ },
@@ -2200,7 +2266,6 @@
       { nombre: 'Cupla',              re: /\bcuplas?\b/ }
     ];
 
-    // Devuelve los nombres de los materiales obligatorios que AÚN NO se han despachado al pozo
     function getMaterialesFaltantesPozo(pozoKey) {
       const encontrados = new Set();
       despachos.forEach(d => {
@@ -2213,24 +2278,6 @@
       return MATERIALES_COMPLETACION.map(m => m.nombre).filter(n => !encontrados.has(n));
     }
 
-    function isRqDespachadoEnTotalidad(rqStr) {
-      const key = normalizeRqKey(rqStr);
-      if (!key) return false;
-      const lines = requerimientosPendientes.filter(r => normalizeRqKey(r.rq) === key);
-      if (lines.length > 0) {
-        return lines.every(r => {
-          const pedida = Number(r.cantidadPedida) || 0;
-          const recibida = Number(r.cantidadRecibida) || 0;
-          const pendiente = Number(r.cantidadPendiente);
-          if (!isNaN(pendiente)) {
-            return pendiente <= 0;
-          }
-          return pedida > 0 && recibida >= pedida;
-        });
-      }
-      return true;
-    }
-
     function renderDashboardPozosTable(periodData) {
       const tbody = document.getElementById('dash-pozos-tbody');
       const countBadge = document.getElementById('dash-pozos-count');
@@ -2239,7 +2286,6 @@
       const pozosMap = new Map();
 
       periodData.forEach(d => {
-        // Condición 1: Solo considerar registros del área Completación
         if (!isCompletacionArea(d.area)) return;
 
         const destinoClean = String(d.destino || '').trim();
@@ -2268,14 +2314,12 @@
         }
       });
 
-      // Condición 2: Al pozo se le deben haber despachado los 8 materiales obligatorios
-      // (Tubing, Varillas, Vástagos, Centralizadores, Trozos de maniobra, Te prensa, Grampa, Cupla)
       const pozosFiltrados = [...pozosMap.values()]
         .filter(row => getMaterialesFaltantesPozo(row.pozo.toLowerCase()).length === 0)
         .sort((a, b) => a.pozo.localeCompare(b.pozo, 'es'));
 
       if (countBadge) {
-        countBadge.textContent = `${pozosFiltrados.length} pozo${pozosFiltrados.length === 1 ? '' : 's'}`;
+        countBadge.textContent = `${formatNumberComma(pozosFiltrados.length)} pozo${pozosFiltrados.length === 1 ? '' : 's'}`;
       }
 
       if (pozosFiltrados.length === 0) {
@@ -2310,11 +2354,11 @@
       const destinosUnicos = new Set(periodData.map(d => d.destino.trim().toLowerCase()).filter(Boolean)).size;
       const { regularizadas, pendientes } = getActasCounts(periodData);
 
-      document.getElementById('kpi-total-despachos').textContent = totalDespachos.toLocaleString('es-PE');
-      document.getElementById('kpi-total-unidades').textContent = formatNumberPE(totalUnidades);
-      document.getElementById('kpi-destinos-atendidos').textContent = destinosUnicos.toLocaleString('es-PE');
-      document.getElementById('kpi-actas-regularizadas').textContent = regularizadas.toLocaleString('es-PE');
-      document.getElementById('kpi-actas-pendientes').textContent = pendientes.toLocaleString('es-PE');
+      document.getElementById('kpi-total-despachos').textContent = formatNumberComma(totalDespachos);
+      document.getElementById('kpi-total-unidades').textContent = formatNumberComma(totalUnidades, 2);
+      document.getElementById('kpi-destinos-atendidos').textContent = formatNumberComma(destinosUnicos);
+      document.getElementById('kpi-actas-regularizadas').textContent = formatNumberComma(regularizadas);
+      document.getElementById('kpi-actas-pendientes').textContent = formatNumberComma(pendientes);
 
       renderDashboardCharts(periodData, { regularizadas, pendientes });
       renderDashboardPozosTable(periodData);
@@ -2345,15 +2389,20 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => ` ${formatNumberComma(ctx.parsed.y)}` } }
+            },
             scales: {
-              y: { beginAtZero: true, ticks: { precision: 0 } }
+              y: {
+                beginAtZero: true,
+                ticks: { precision: 0, callback: v => formatNumberComma(v) }
+              }
             }
           }
         });
       }
 
-      // Tendencia mensual: N° de despachos (notas de salida / registros únicos) por mes, sobre todo el histórico
       const monthBuckets = {};
       despachos.forEach(d => {
         const key = String(d.fecha || '').slice(0, 7);
@@ -2403,11 +2452,15 @@
             maintainAspectRatio: false,
             plugins: {
               legend: { display: false },
-              tooltip: { callbacks: { label: ctx => ` ${ctx.parsed.y} despacho(s)` } }
+              tooltip: { callbacks: { label: ctx => ` ${formatNumberComma(ctx.parsed.y)} despacho(s)` } }
             },
             scales: {
               x: { grid: { display: false } },
-              y: { beginAtZero: true, ticks: { precision: 0 }, title: { display: true, text: 'Despachos' } }
+              y: {
+                beginAtZero: true,
+                ticks: { precision: 0, callback: v => formatNumberComma(v) },
+                title: { display: true, text: 'Despachos' }
+              }
             }
           }
         });
@@ -2438,9 +2491,15 @@
             indexAxis: 'y',
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
+            plugins: {
+              legend: { display: false },
+              tooltip: { callbacks: { label: ctx => ` ${formatNumberComma(ctx.parsed.x)}` } }
+            },
             scales: {
-              x: { beginAtZero: true, ticks: { precision: 0 } }
+              x: {
+                beginAtZero: true,
+                ticks: { precision: 0, callback: v => formatNumberComma(v) }
+              }
             }
           }
         });
@@ -2467,7 +2526,8 @@
             maintainAspectRatio: false,
             cutout: '62%',
             plugins: {
-              legend: { position: 'bottom' }
+              legend: { position: 'bottom' },
+              tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${formatNumberComma(ctx.parsed)}` } }
             }
           }
         });
@@ -2545,11 +2605,11 @@
       const uniqueRqs = [...new Set(requerimientosPendientes.map(r => r.rq).filter(Boolean))];
       const regBadge = document.getElementById('reg-rq-master-badge');
       if (regBadge) {
-        regBadge.textContent = `${uniqueRqs.length.toLocaleString('es-PE')} RQ(s) pendientes cargados`;
+        regBadge.textContent = `${formatNumberComma(uniqueRqs.length)} RQ(s) pendientes cargados`;
       }
       const tabBadge = document.getElementById('tab-rq-badge');
       if (tabBadge) {
-        tabBadge.textContent = uniqueRqs.length.toLocaleString('es-PE');
+        tabBadge.textContent = formatNumberComma(uniqueRqs.length);
       }
       const datalist = document.getElementById('rq-pendientes-datalist');
       if (datalist) {
@@ -2558,7 +2618,7 @@
       const metaLabel = document.getElementById('rq-last-upload-info');
       if (metaLabel) {
         metaLabel.textContent = requerimientosMeta.lastUpdated
-          ? `Última carga de requerimientos: ${requerimientosMeta.lastUpdated} (${requerimientosPendientes.length.toLocaleString('es-PE')} ítems pendientes en ${uniqueRqs.length.toLocaleString('es-PE')} RQs)`
+          ? `Última carga de requerimientos: ${requerimientosMeta.lastUpdated} (${formatNumberComma(requerimientosPendientes.length)} ítems pendientes en ${formatNumberComma(uniqueRqs.length)} RQs)`
           : 'Sin archivo cargado aún';
       }
     }
@@ -2625,7 +2685,7 @@
       });
 
       if (hintEl) {
-        hintEl.textContent = `✓ ${activeRqDraftItems.length} ítem(s) pendiente(s) encontrado(s) (${canonicalRq})`;
+        hintEl.textContent = `✓ ${formatNumberComma(activeRqDraftItems.length)} ítem(s) pendiente(s) encontrado(s) (${canonicalRq})`;
         hintEl.className = 'text-[11px] font-semibold text-green-700 mt-1';
       }
 
@@ -2754,7 +2814,7 @@
       activeRqDraftItems.splice(idx, 1);
       renderRqPendingPanel();
       renderMultiItemTable();
-      showToast(`Ítem ${item.codigo} (${qty} ${item.unidad}) pasado a la lista del despacho.`, 'success');
+      showToast(`Ítem ${item.codigo} (${formatNumberComma(qty)} ${item.unidad}) pasado a la lista del despacho.`, 'success');
     }
 
     function addAllRqItemsToBuffer() {
@@ -2791,7 +2851,7 @@
       activeRqDraftItems = [];
       renderRqPendingPanel();
       renderMultiItemTable();
-      showToast(`${validItems.length} ítem(s) del RQ agregados a la lista del despacho.`, 'success');
+      showToast(`${formatNumberComma(validItems.length)} ítem(s) del RQ agregados a la lista del despacho.`, 'success');
     }
 
     function descontarSaldoRequerimientos(rqNumber, dispatchedItems) {
@@ -2940,7 +3000,7 @@
         document.getElementById('reg-unidad').value = exactMat.unidad;
         const stockBadge = document.getElementById('reg-stock-badge');
         if (stockBadge) {
-          stockBadge.textContent = `Stock referencial: ${exactMat.stock} ${exactMat.unidad}`;
+          stockBadge.textContent = `Stock referencial: ${formatNumberComma(exactMat.stock, 2)} ${exactMat.unidad}`;
           stockBadge.className = 'text-xs font-semibold text-slateOps bg-indYellow/30 px-3 py-1 rounded-lg';
         }
         syncTubingOrCanosField(exactMat.descripcion);
@@ -3053,7 +3113,7 @@
         document.getElementById('reg-codigo').value = mat.codigo;
         descInput.value = mat.descripcion;
         unitInput.value = mat.unidad;
-        stockBadge.textContent = `Stock referencial: ${mat.stock} ${mat.unidad}`;
+        stockBadge.textContent = `Stock referencial: ${formatNumberComma(mat.stock, 2)} ${mat.unidad}`;
         stockBadge.className = 'text-xs font-semibold text-slateOps bg-indYellow/30 px-3 py-1 rounded-lg';
         syncTubingOrCanosField(mat.descripcion);
       } else {
@@ -3126,14 +3186,14 @@
       }
 
       container.classList.remove('hidden');
-      countSpan.textContent = multiItemsBuffer.length;
+      countSpan.textContent = formatNumberComma(multiItemsBuffer.length);
       tbody.innerHTML = multiItemsBuffer.map((item, idx) => `
         <tr class="hover:bg-gray-50">
           <td class="py-2.5 px-4 font-semibold text-gray-500">${idx + 1}</td>
           <td class="py-2.5 px-4 font-mono text-xs font-bold text-slateOps">${item.codigo}</td>
           <td class="py-2.5 px-4 text-gray-700">${item.descripcion}</td>
-          <td class="py-2.5 px-4 text-right font-bold text-gray-800">${item.cantidad}</td>
-          <td class="py-2.5 px-4 text-right font-semibold text-slateOps">${item.cantidadUnidades != null ? item.cantidadUnidades : '-'}</td>
+          <td class="py-2.5 px-4 text-right font-bold text-gray-800">${formatNumberPE(item.cantidad)}</td>
+          <td class="py-2.5 px-4 text-right font-semibold text-slateOps">${item.cantidadUnidades != null ? formatNumberPE(item.cantidadUnidades) : '-'}</td>
           <td class="py-2.5 px-4 text-xs font-semibold text-gray-500">${item.unidad}</td>
           <td class="py-2.5 px-4 text-center">
             <button type="button" onclick="removeMultiItem(${idx})" class="text-xs font-semibold text-red-600 hover:underline">Quitar</button>
@@ -3192,7 +3252,6 @@
 
       const itemsToSave = [...multiItemsBuffer];
 
-      // Incluir automáticamente los ítems pendientes activos del RQ que tengan cantidad > 0
       if (activeRqDraftItems.length > 0) {
         const validRqDrafts = activeRqDraftItems.filter(it => (Number(it.cantidadEditar) || 0) > 0);
         for (const item of validRqDrafts) {
@@ -3216,7 +3275,6 @@
         });
       }
 
-      // Incluir también si el usuario llenó manualmente la sección 2
       const currentCodigo = document.getElementById('reg-codigo').value.trim().toUpperCase();
       const currentCantidad = parseFloat(document.getElementById('reg-cantidad').value);
 
@@ -3252,7 +3310,6 @@
       }
 
       let nextId = despachos.length > 0 ? Math.max(...despachos.map(d => Number(d.id))) + 1 : 1;
-      // El registro (Serie) usa su propio contador, independiente del id de cada ítem, para que la serie sea consecutiva
       const batchDespachoId = despachos.length > 0 ? Math.max(...despachos.map(d => getDespachoGroupId(d))) + 1 : 1;
 
       itemsToSave.forEach(item => {
@@ -3278,17 +3335,16 @@
         });
       });
 
-      // Descontar cantidades atendidas del saldo pendiente del RQ
       descontarSaldoRequerimientos(rq, itemsToSave);
 
       saveAllToStorage();
       const serieAsignada = despachos.find(d => getDespachoGroupId(d) === batchDespachoId)?.serie || formatSerie(batchDespachoId);
-      showToast(`Serie ${serieAsignada}: se registraron ${itemsToSave.length} ítem(s) de despacho y se sincronizaron con Supabase.`, 'success');
+      showToast(`Serie ${serieAsignada}: se registraron ${formatNumberComma(itemsToSave.length)} ítem(s) de despacho y se sincronizaron con Supabase.`, 'success');
       resetRegistroForm();
     }
 
     // =========================================================================
-    // 7. CONSULTAR (DESTINO/RQ)
+    // 7. CONSULTAR (Agrupado por Nota salida/otros)
     // =========================================================================
     function switchConsultaTab() {
       activeConsultaTab = 'destino-rq';
@@ -3299,35 +3355,49 @@
       exportFilteredCSV('consulta');
     }
 
-    // Agrupa los ítems filtrados por registro (despachoId / Serie): una línea por registro, aunque tenga varios ítems
+    // Agrupa los registros por "Nota salida/otros" (cuando tiene valor) para no extender filas repetidas
     function getConsultaGroups() {
       const matchedItems = getConsultaFilteredData();
-      const matchedGroupIds = new Set(matchedItems.map(getDespachoGroupId));
+      const matchedGroupKeys = new Set(matchedItems.map(getConsultaNotaKey));
       const groupsMap = new Map();
+
       despachos.forEach(d => {
-        const gid = getDespachoGroupId(d);
-        if (!matchedGroupIds.has(gid)) return;
-        if (!groupsMap.has(gid)) groupsMap.set(gid, []);
-        groupsMap.get(gid).push(d);
+        const key = getConsultaNotaKey(d);
+        if (!matchedGroupKeys.has(key)) return;
+        if (!groupsMap.has(key)) groupsMap.set(key, []);
+        groupsMap.get(key).push(d);
       });
-      const groups = [...groupsMap.entries()].map(([gid, items]) => {
-        const sorted = [...items].sort((a, b) => a.id - b.id);
+
+      const groups = [...groupsMap.entries()].map(([key, items]) => {
+        const sorted = [...items].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.id - a.id);
         const head = sorted[0];
-        const estadoActa = normalizeEstadoActaValue(head.notaSalida, head.estadoActa);
+        const hasPendingActa = sorted.some(it => isActaNotaSalida(it.notaSalida) && normalizeEstadoActaValue(it.notaSalida, it.estadoActa) === 'Pendiente');
+        const estadoActa = hasPendingActa
+          ? 'Pendiente'
+          : normalizeEstadoActaValue(head.notaSalida, head.estadoActa);
+
+        const seriesList = [...new Set(sorted.map(it => it.serie || formatSerie(getDespachoGroupId(it))))];
+        const rqsList = [...new Set(sorted.map(it => String(it.rq || '').trim()).filter(Boolean))];
+        const destinosList = [...new Set(sorted.map(it => String(it.destino || '').trim()).filter(Boolean))];
+        const ciasList = [...new Set(sorted.map(it => String(it.contratista || '').trim()).filter(Boolean))];
+        const areasList = [...new Set(sorted.map(it => String(it.area || '').trim()).filter(Boolean))];
+
         return {
-          gid,
-          serie: head.serie || formatSerie(gid),
+          key,
+          gid: getDespachoGroupId(head),
+          serieLabel: seriesList.length === 1 ? seriesList[0] : `${seriesList[0]} (+${seriesList.length - 1})`,
           fecha: head.fecha,
-          area: head.area,
-          rq: head.rq,
-          destino: head.destino,
-          contratista: head.contratista || '',
+          area: areasList.join(' / ') || head.area,
+          rq: rqsList.join(' / ') || head.rq,
+          destino: destinosList.join(' / ') || head.destino,
+          contratista: ciasList.join(' / ') || '',
           notaSalida: head.notaSalida || '',
           responsable: normalizeResponsableValue(head.responsable),
           estadoActa,
           items: sorted
         };
       });
+
       groups.sort((a, b) => b.fecha.localeCompare(a.fecha) || b.gid - a.gid);
       return { groups, matchedItems };
     }
@@ -3390,29 +3460,8 @@
       return 'bg-[#FDF2F2] text-[#B91C1C] border-[#F6CACA]';
     }
 
-    function handleInlineEstadoActaChange(id, newEstado, selectEl = null) {
-      const idx = despachos.findIndex(d => d.id === id);
-      if (idx === -1) return;
-      const item = despachos[idx];
-      if (!isActaNotaSalida(item.notaSalida)) {
-        item.estadoActa = '-';
-      } else {
-        item.estadoActa = newEstado === 'Regularizado' ? 'Regularizado' : 'Pendiente';
-      }
-      if (selectEl && item.estadoActa !== '-') {
-        selectEl.className = `rounded-lg border px-2 py-1 text-xs font-semibold ${getEstadoActaBadgeClasses(item.estadoActa)} focus:border-slateOps focus:outline-none cursor-pointer transition-colors`;
-      }
-      saveAllToStorage();
-      if (selectedConsultaIds.size === 1 && selectedConsultaIds.has(id)) {
-        const editActaSel = document.getElementById('cons-edit-estado-acta');
-        if (editActaSel) editActaSel.value = item.estadoActa;
-      }
-      renderConsultaView();
-      showToast(`Estado de acta actualizado a "${item.estadoActa}".`, 'success');
-    }
-
-    function handleInlineEstadoActaChangeGroup(gid, newEstado, selectEl = null) {
-      const groupItems = despachos.filter(d => getDespachoGroupId(d) === gid);
+    function handleInlineEstadoActaChangeGroupByKey(groupKey, newEstado, selectEl = null) {
+      const groupItems = despachos.filter(d => getConsultaNotaKey(d) === groupKey);
       if (groupItems.length === 0) return;
       let finalEstado = '-';
       groupItems.forEach(item => {
@@ -3433,23 +3482,13 @@
         }
       }
       renderConsultaView();
-      showToast(`Estado de acta del registro actualizado a "${finalEstado}".`, 'success');
+      showToast(`Estado de acta actualizado a "${finalEstado}".`, 'success');
     }
 
-    function toggleSelectConsultaGroup(gid) {
-      const ids = despachos.filter(d => getDespachoGroupId(d) === gid).map(d => d.id);
+    function toggleSelectConsultaGroupByKey(groupKey) {
+      const ids = despachos.filter(d => getConsultaNotaKey(d) === groupKey).map(d => d.id);
       const allSelected = ids.length > 0 && ids.every(id => selectedConsultaIds.has(id));
       ids.forEach(id => allSelected ? selectedConsultaIds.delete(id) : selectedConsultaIds.add(id));
-      syncConsultaSelectionUI();
-      renderConsultaView();
-    }
-
-    function toggleSelectConsultaItem(id) {
-      if (selectedConsultaIds.has(id)) {
-        selectedConsultaIds.delete(id);
-      } else {
-        selectedConsultaIds.add(id);
-      }
       syncConsultaSelectionUI();
       renderConsultaView();
     }
@@ -3479,9 +3518,9 @@
 
       if (count > 0) {
         bulkBar.classList.remove('hidden');
-        document.getElementById('cons-selected-count').textContent = count;
+        document.getElementById('cons-selected-count').textContent = formatNumberComma(count);
         document.getElementById('cons-delete-btn-label').textContent =
-          count === 1 ? 'Eliminar Ítem Seleccionado' : `Eliminar en Grupo (${count})`;
+          count === 1 ? 'Eliminar Ítem Seleccionado' : `Eliminar en Grupo (${formatNumberComma(count)})`;
       } else {
         bulkBar.classList.add('hidden');
       }
@@ -3603,7 +3642,7 @@
 
       const label = idsToDelete.length === 1
         ? 'el ítem seleccionado'
-        : `los ${idsToDelete.length} ítems seleccionados`;
+        : `los ${formatNumberComma(idsToDelete.length)} ítems seleccionados`;
 
       showConfirmModal(
         'Eliminar en Grupo',
@@ -3709,7 +3748,6 @@
         observaciones
       };
 
-      // Los datos de cabecera pertenecen al registro (Serie): se replican en todos sus ítems
       const gidEdit = getDespachoGroupId(despachos[idx]);
       despachos.forEach(d => {
         if (d.id !== id && getDespachoGroupId(d) === gidEdit) {
@@ -3745,9 +3783,9 @@
       const totalQty = calcularCantidadAcumulada(matchedItems);
       const uniqueRQs = new Set(rows.map(g => String(g.rq || '').trim().toLowerCase()).filter(Boolean)).size;
 
-      document.getElementById('cons-kpi-count').textContent = rows.length.toLocaleString('es-PE');
-      document.getElementById('cons-kpi-qty').textContent = formatNumberPE(totalQty);
-      document.getElementById('cons-kpi-rqs').textContent = uniqueRQs.toLocaleString('es-PE');
+      document.getElementById('cons-kpi-count').textContent = formatNumberComma(rows.length);
+      document.getElementById('cons-kpi-qty').textContent = formatNumberComma(totalQty, 2);
+      document.getElementById('cons-kpi-rqs').textContent = formatNumberComma(uniqueRQs);
 
       const selectAllCb = document.getElementById('cons-select-all');
       if (selectAllCb) {
@@ -3758,17 +3796,17 @@
       if (consCount) {
         consCount.textContent = rows.length === 0
           ? 'Mostrando 0 registros'
-          : `Mostrando ${start + 1}–${end} de ${rows.length.toLocaleString('es-PE')} registros`;
+          : `Mostrando ${formatNumberComma(start + 1)}–${formatNumberComma(end)} de ${formatNumberComma(rows.length)} registros`;
       }
       const consPageInfo = document.getElementById('cons-page-info');
-      if (consPageInfo) consPageInfo.textContent = `Página ${consCurrentPage} de ${totalPages}`;
+      if (consPageInfo) consPageInfo.textContent = `Página ${formatNumberComma(consCurrentPage)} de ${formatNumberComma(totalPages)}`;
       const consPrev = document.getElementById('cons-prev-page-btn');
       const consNext = document.getElementById('cons-next-page-btn');
       if (consPrev) consPrev.disabled = consCurrentPage <= 1 || rows.length === 0;
       if (consNext) consNext.disabled = consCurrentPage >= totalPages || rows.length === 0;
 
       if (rows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="11" class="py-8 text-center text-gray-400 text-sm">No hay despachos que coincidan con el criterio de búsqueda.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-gray-400 text-sm">No hay despachos que coincidan con el criterio de búsqueda.</td></tr>';
         refreshConsultaItemsModal();
         return;
       }
@@ -3778,9 +3816,10 @@
         const isSelected = selectedCount === g.items.length;
         const esActa = isActaNotaSalida(g.notaSalida);
         const estadoActa = g.estadoActa;
+        const attrKey = escapeAttr(g.key);
 
         const estadoActaCell = esActa
-          ? `<select onchange="handleInlineEstadoActaChangeGroup(${g.gid}, this.value, this)" aria-label="Estado de acta de la serie ${g.serie}" class="rounded-lg border px-2 py-1 text-xs font-semibold ${getEstadoActaBadgeClasses(estadoActa)} focus:border-slateOps focus:outline-none cursor-pointer transition-colors">
+          ? `<select data-group-key="${attrKey}" onchange="handleInlineEstadoActaChangeGroupByKey(this.dataset.groupKey, this.value, this)" aria-label="Estado de acta de ${escapeAttr(g.notaSalida || g.serieLabel)}" class="rounded-lg border px-2 py-1 text-xs font-semibold ${getEstadoActaBadgeClasses(estadoActa)} focus:border-slateOps focus:outline-none cursor-pointer transition-colors">
                <option value="Pendiente" ${estadoActa === 'Pendiente' ? 'selected' : ''}>Pendiente</option>
                <option value="Regularizado" ${estadoActa === 'Regularizado' ? 'selected' : ''}>Regularizado</option>
              </select>`
@@ -3789,25 +3828,24 @@
         return `
           <tr class="${selectedCount > 0 ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
             <td class="py-3 px-4 text-center">
-              <input type="checkbox" ${isSelected ? 'checked' : ''} onchange="toggleSelectConsultaGroup(${g.gid})" aria-label="Seleccionar registro ${g.serie}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
+              <input type="checkbox" ${isSelected ? 'checked' : ''} data-group-key="${attrKey}" onchange="toggleSelectConsultaGroupByKey(this.dataset.groupKey)" aria-label="Seleccionar registro ${escapeAttr(g.notaSalida || g.serieLabel)}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
             </td>
-            <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${g.serie}</td>
+            <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${g.serieLabel}</td>
             <td class="py-3 px-4 whitespace-nowrap font-medium text-gray-800">${g.fecha}</td>
             <td class="py-3 px-4 whitespace-nowrap">
-              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${g.area === 'Facilidades' ? 'bg-slateOps/10 text-slateOps' : 'bg-indYellow/25 text-amber-900'}">
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${g.area.includes('Facilidades') ? 'bg-slateOps/10 text-slateOps' : 'bg-indYellow/25 text-amber-900'}">
                 ${g.area}
               </span>
             </td>
             <td class="py-3 px-4 whitespace-nowrap font-semibold text-gray-700">${g.rq}</td>
             <td class="py-3 px-4 font-medium text-gray-800">${g.destino}</td>
             <td class="py-3 px-4 text-gray-700">${g.contratista || '-'}</td>
-            <td class="py-3 px-4 text-gray-600">${g.notaSalida || '-'}</td>
-            <td class="py-3 px-4 whitespace-nowrap font-medium text-gray-800">${g.responsable}</td>
+            <td class="py-3 px-4 font-medium text-gray-800">${g.notaSalida || '-'}</td>
             <td class="py-3 px-4 whitespace-nowrap text-center">${estadoActaCell}</td>
             <td class="py-3 px-4 whitespace-nowrap text-center">
-              <button type="button" onclick="openConsultaItemsModal(${g.gid})" aria-label="Ver ítems de la serie ${g.serie}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slateOps/30 bg-white text-slateOps text-xs font-semibold hover:bg-slateOps hover:text-white transition">
+              <button type="button" data-group-key="${attrKey}" onclick="openConsultaItemsModalByKey(this.dataset.groupKey)" aria-label="Ver ítems de ${escapeAttr(g.notaSalida || g.serieLabel)}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slateOps/30 bg-white text-slateOps text-xs font-semibold hover:bg-slateOps hover:text-white transition">
                 Ver
-                <span class="px-1.5 py-0.5 rounded-full bg-indYellow/40 text-slateDark text-[10px] font-extrabold">${g.items.length}</span>
+                <span class="px-1.5 py-0.5 rounded-full bg-indYellow/40 text-slateDark text-[10px] font-extrabold">${formatNumberComma(g.items.length)}</span>
               </button>
             </td>
           </tr>
@@ -3817,11 +3855,11 @@
       refreshConsultaItemsModal();
     }
 
-    // ---- Modal "Ver": todos los ítems de un registro (Serie) ----
-    let activeConsultaModalGid = null;
+    // ---- Modal "Ver": todos los ítems agrupados por Nota salida/otros (o registro) ----
+    let activeConsultaModalKey = null;
 
-    function openConsultaItemsModal(gid) {
-      activeConsultaModalGid = gid;
+    function openConsultaItemsModalByKey(groupKey) {
+      activeConsultaModalKey = groupKey;
       const modal = document.getElementById('cons-items-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -3829,33 +3867,34 @@
     }
 
     function closeConsultaItemsModal() {
-      activeConsultaModalGid = null;
+      activeConsultaModalKey = null;
       const modal = document.getElementById('cons-items-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
     }
 
     function refreshConsultaItemsModal() {
-      if (activeConsultaModalGid == null) return;
+      if (!activeConsultaModalKey) return;
       const items = despachos
-        .filter(d => getDespachoGroupId(d) === activeConsultaModalGid)
-        .sort((a, b) => a.id - b.id);
+        .filter(d => getConsultaNotaKey(d) === activeConsultaModalKey)
+        .sort((a, b) => b.fecha.localeCompare(a.fecha) || a.id - b.id);
       if (items.length === 0) {
         closeConsultaItemsModal();
         return;
       }
       const head = items[0];
-      document.getElementById('cons-modal-serie').textContent = head.serie || formatSerie(activeConsultaModalGid);
+      const tituloModal = head.notaSalida ? `Nota salida/otros: ${head.notaSalida}` : (head.serie || formatSerie(getDespachoGroupId(head)));
+      document.getElementById('cons-modal-serie').textContent = tituloModal;
       document.getElementById('cons-modal-sub').textContent =
-        `${head.fecha} · ${head.area} · RQ ${head.rq} · ${head.destino}${head.notaSalida ? ' · ' + head.notaSalida : ''} · ${items.length} ítem(s)`;
+        `${head.fecha} · ${head.area} · RQ ${head.rq} · ${head.destino} · ${formatNumberComma(items.length)} ítem(s)`;
       document.getElementById('cons-modal-tbody').innerHTML = items.map((d, i) => `
         <tr class="hover:bg-gray-50 transition">
           <td class="py-3 px-4 text-gray-500">${i + 1}</td>
           <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${d.codigo}</td>
           <td class="py-3 px-4 text-gray-600">${d.descripcion}</td>
           <td class="py-3 px-4 whitespace-nowrap text-xs font-semibold text-gray-500">${d.unidad}</td>
-          <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-gray-800">${d.cantidad}</td>
-          <td class="py-3 px-4 whitespace-nowrap text-right font-semibold text-slateOps">${d.cantidadUnidades != null ? d.cantidadUnidades : '-'}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-gray-800">${formatNumberPE(d.cantidad)}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-right font-semibold text-slateOps">${d.cantidadUnidades != null ? formatNumberPE(d.cantidadUnidades) : '-'}</td>
           <td class="py-3 px-4 whitespace-nowrap text-center">
             <button type="button" onclick="editConsultaItemFromModal(${d.id})" class="px-2.5 py-1 rounded-lg border border-gray-300 text-xs font-semibold text-gray-700 hover:bg-gray-100 transition">Editar</button>
             <button type="button" onclick="confirmDeleteSingleConsultaItem(${d.id})" class="px-2.5 py-1 rounded-lg border border-red-200 text-xs font-semibold text-red-600 hover:bg-red-50 transition">Eliminar</button>
@@ -3873,7 +3912,7 @@
     }
 
     // =========================================================================
-    // 7B. HELPERS DE SALIDAS POR CÓDIGO (usados por Control de stock en metros)
+    // 7B. HELPERS DE SALIDAS POR CÓDIGO (usados por Control de stock)
     // =========================================================================
     function getDespachoItemCantidadCondicional(item) {
       const mat = maestroMateriales.find(m => m.codigo.toUpperCase() === String(item.codigo || '').trim().toUpperCase());
@@ -3895,18 +3934,19 @@
     }
 
     // =========================================================================
-    // 7C. CONTROL DE STOCK - MATERIALES EN METROS (FACTORES Y MOVIMIENTOS)
+    // 7C. CONTROL DE STOCK (FACTORES CON NOTAS EN STOCK FÍSICO Y MOVIMIENTOS)
     // =========================================================================
     let activeStockmTab = 'factores';
     let activeStockmSuggestions = [];
     let activeStockmSuggestionIndex = -1;
+    let activeStockmNotesCode = null;
 
     function escapeAttr(value) {
       return String(value ?? '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     }
 
     function formatFactor(val) {
-      return Number(val).toLocaleString('es-PE', { maximumFractionDigits: 4 });
+      return formatNumberComma(Number(val), 4);
     }
 
     function parseStockmInput(raw) {
@@ -3924,7 +3964,6 @@
       return sample?.descripcion || 'Sin descripción';
     }
 
-    // Factor = Stock sistema / Stock físico (solo si hay ambos datos y el físico es mayor a 0)
     function computeStockmFactor(entry) {
       if (entry.stockFisico == null || entry.stockSistema == null || !(entry.stockFisico > 0)) return null;
       return entry.stockSistema / entry.stockFisico;
@@ -3942,6 +3981,99 @@
       if (btnF) btnF.className = isFactores ? active : inactive;
       if (btnM) btnM.className = isFactores ? inactive : active;
       if (isFactores) renderStockmFactores(); else renderStockmMovimientos();
+    }
+
+    // ---- Modal de Notas para Stock Físico ----
+    function openStockmNotesModal(code) {
+      const entry = stockMetros.find(item => item.codigo === code);
+      if (!entry) return;
+      activeStockmNotesCode = code;
+      document.getElementById('sm-notes-code').textContent = code;
+      document.getElementById('sm-notes-desc').textContent = getStockmDescripcion(code);
+      const input = document.getElementById('sm-note-input');
+      if (input) input.value = '';
+      renderStockmNotesList();
+      const modal = document.getElementById('stockm-notes-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      setTimeout(() => input?.focus(), 50);
+    }
+
+    function closeStockmNotesModal() {
+      activeStockmNotesCode = null;
+      const modal = document.getElementById('stockm-notes-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleAddStockmNote(e) {
+      e.preventDefault();
+      if (!activeStockmNotesCode) return;
+      const entry = stockMetros.find(item => item.codigo === activeStockmNotesCode);
+      if (!entry) return;
+      const input = document.getElementById('sm-note-input');
+      const texto = (input?.value || '').trim();
+      if (!texto) return;
+
+      if (!Array.isArray(entry.notas)) entry.notas = [];
+      entry.notas.push({
+        id: `n-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+        texto,
+        fecha: getTodayISO()
+      });
+
+      saveLocalOnly();
+      if (input) input.value = '';
+      renderStockmNotesList();
+      refreshStockmNotesBadge(entry.codigo);
+      showToast('Nota agregada al stock físico.', 'success');
+    }
+
+    function deleteStockmNote(noteId) {
+      if (!activeStockmNotesCode) return;
+      const entry = stockMetros.find(item => item.codigo === activeStockmNotesCode);
+      if (!entry || !Array.isArray(entry.notas)) return;
+      entry.notas = entry.notas.filter(n => n.id !== noteId);
+      saveLocalOnly();
+      renderStockmNotesList();
+      refreshStockmNotesBadge(entry.codigo);
+      showToast('Nota eliminada.', 'success');
+    }
+
+    function renderStockmNotesList() {
+      const container = document.getElementById('sm-notes-list');
+      if (!container || !activeStockmNotesCode) return;
+      const entry = stockMetros.find(item => item.codigo === activeStockmNotesCode);
+      const notas = entry?.notas || [];
+
+      if (notas.length === 0) {
+        container.innerHTML = '<p class="text-xs text-gray-400 text-center py-6">Aún no hay notas registradas para el stock físico de este código.</p>';
+        return;
+      }
+
+      container.innerHTML = notas.map((n, idx) => `
+        <div class="flex items-start justify-between gap-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 text-[11px] font-semibold text-gray-500">
+              <span>Nota #${idx + 1}</span>
+              ${n.fecha ? `<span>· ${n.fecha}</span>` : ''}
+            </div>
+            <p class="text-sm text-gray-800 mt-0.5 break-words">${escapeAttr(n.texto)}</p>
+          </div>
+          <button type="button" data-note-id="${escapeAttr(n.id)}" onclick="deleteStockmNote(this.dataset.noteId)" title="Eliminar nota" class="text-xs font-semibold text-red-600 hover:underline shrink-0">
+            Eliminar
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function refreshStockmNotesBadge(code) {
+      const entry = stockMetros.find(item => item.codigo === code);
+      const count = entry?.notas?.length || 0;
+      document.querySelectorAll('[data-sm-notes-btn]').forEach(btn => {
+        if (btn.dataset.smNotesBtn !== code) return;
+        btn.innerHTML = `Notas <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${count > 0 ? 'bg-indYellow text-slateDark' : 'bg-gray-200 text-gray-600'}">${formatNumberComma(count)}</span>`;
+      });
     }
 
     // ---- Autocompletado de código ----
@@ -4038,7 +4170,7 @@
         showToast(`El código ${codigo} ya está en la tabla de Factores.`, 'warning');
         return;
       }
-      stockMetros.push({ codigo, stockFisico: null, stockSistema: null });
+      stockMetros.push({ codigo, stockFisico: null, stockSistema: null, notas: [] });
       saveLocalOnly();
       document.getElementById('sm-codigo').value = '';
       document.getElementById('sm-descripcion').value = '';
@@ -4046,7 +4178,6 @@
       showToast(`Código ${codigo} agregado. Digita su Stock físico y Stock sistema.`, 'success');
     }
 
-    // Se ejecuta al digitar: actualiza el dato y recalcula solo las celdas dependientes (sin perder el foco)
     function handleStockmFieldInput(inputEl, field) {
       const code = inputEl.dataset.code;
       const entry = stockMetros.find(item => item.codigo === code);
@@ -4075,11 +4206,10 @@
           el.className = 'py-3 px-4 whitespace-nowrap text-right font-extrabold text-gray-400';
         } else {
           const actual = entry.stockFisico - salidas;
-          el.textContent = formatNumberPE(actual);
+          el.textContent = formatNumberComma(actual, 2);
           el.className = `py-3 px-4 whitespace-nowrap text-right font-extrabold ${actual < 0 ? 'text-red-700 bg-red-50/70' : 'text-green-800 bg-[#EEF8DC]/60'}`;
         }
       });
-      // Mantener sincronizados los campos compartidos (Stock físico = Cant. unidades) si están visibles
       document.querySelectorAll('[data-sm-fisico]').forEach(el => {
         if (el.dataset.smFisico !== code || document.activeElement === el) return;
         el.value = entry.stockFisico ?? '';
@@ -4089,7 +4219,7 @@
     function confirmDeleteStockmCodigo(code) {
       showConfirmModal(
         'Eliminar código',
-        `¿Estás seguro de eliminar el código ${code} del Control de stock en metros? Se quitará de Factores y de Control de movimientos.`,
+        `¿Estás seguro de eliminar el código ${code} del Control de stock? Se quitará de Factores y de Control de movimientos.`,
         () => {
           stockMetros = stockMetros.filter(item => item.codigo !== code);
           saveLocalOnly();
@@ -4104,12 +4234,13 @@
       const tbody = document.getElementById('stockm-factores-tbody');
       if (!tbody) return;
       if (stockMetros.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400 text-sm">Agrega un código arriba para comenzar.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-gray-400 text-sm">Agrega un código arriba para comenzar.</td></tr>';
         return;
       }
       tbody.innerHTML = stockMetros.map(item => {
         const code = escapeAttr(item.codigo);
         const factor = computeStockmFactor(item);
+        const notesCount = Array.isArray(item.notas) ? item.notas.length : 0;
         return `
           <tr class="hover:bg-gray-50 transition">
             <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${item.codigo}</td>
@@ -4119,6 +4250,11 @@
               <input type="number" step="any" min="0" value="${item.stockFisico ?? ''}" data-code="${code}" data-sm-fisico="${code}" aria-label="Stock físico de ${code}"
                 oninput="handleStockmFieldInput(this, 'stockFisico')" onchange="handleStockmFieldCommit()"
                 class="w-28 rounded-lg border border-gray-300 bg-white px-2 py-1 text-right text-xs font-bold text-gray-800 focus:border-slateOps focus:outline-none" />
+            </td>
+            <td class="py-3 px-4 whitespace-nowrap text-center">
+              <button type="button" data-code="${code}" data-sm-notes-btn="${code}" onclick="openStockmNotesModal(this.dataset.code)" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slateOps/25 bg-white text-slateOps text-xs font-semibold hover:bg-gray-100 transition">
+                Notas <span class="px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${notesCount > 0 ? 'bg-indYellow text-slateDark' : 'bg-gray-200 text-gray-600'}">${formatNumberComma(notesCount)}</span>
+              </button>
             </td>
             <td class="py-3 px-4 whitespace-nowrap text-right">
               <input type="number" step="any" min="0" value="${item.stockSistema ?? ''}" data-code="${code}" aria-label="Stock sistema (MT) de ${code}"
@@ -4134,7 +4270,7 @@
       }).join('');
     }
 
-    // ---- Render: Control de movimientos ----
+    // ---- Render: Control de movimientos (Cant. unidades jalado de Stock físico de Factores) ----
     function renderStockmMovimientos() {
       const tbody = document.getElementById('stockm-mov-tbody');
       if (!tbody) return;
@@ -4157,8 +4293,8 @@
                 oninput="handleStockmFieldInput(this, 'stockFisico')" onchange="handleStockmFieldCommit()"
                 class="w-28 rounded-lg border border-gray-300 bg-white px-2 py-1 text-right text-xs font-bold text-gray-800 focus:border-slateOps focus:outline-none" />
             </td>
-            <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-amber-800">${formatNumberPE(salidas)}</td>
-            <td class="py-3 px-4 whitespace-nowrap text-right font-extrabold ${actualCls}" data-sm-actual="${code}">${hasCant ? formatNumberPE(actual) : '-'}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-right font-bold text-amber-800">${formatNumberComma(salidas, 2)}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-right font-extrabold ${actualCls}" data-sm-actual="${code}">${hasCant ? formatNumberComma(actual, 2) : '-'}</td>
           </tr>`;
       }).join('');
     }
@@ -4173,13 +4309,14 @@
           const salidas = calcularSalidasPorCodigo(item.codigo);
           return [item.codigo, getStockmDescripcion(item.codigo), item.stockFisico ?? '', salidas, item.stockFisico != null ? item.stockFisico - salidas : ''];
         });
-        exportStyledXlsx(`Control_Movimientos_Metros_${getTodayISO()}.xlsx`, ['Código', 'Descripción', 'Cant. unidades', 'Salidas', 'Stock actual'], rowsData);
+        exportStyledXlsx(`Control_Movimientos_${getTodayISO()}.xlsx`, ['Código', 'Descripción', 'Cant. unidades', 'Salidas', 'Stock actual'], rowsData);
       } else {
         const rowsData = stockMetros.map(item => {
           const f = computeStockmFactor(item);
-          return [item.codigo, getStockmDescripcion(item.codigo), f == null ? '' : Number(f.toFixed(4)), item.stockFisico ?? '', item.stockSistema ?? ''];
+          const notasTexto = (item.notas || []).map(n => n.texto).join(' | ');
+          return [item.codigo, getStockmDescripcion(item.codigo), f == null ? '' : Number(f.toFixed(4)), item.stockFisico ?? '', notasTexto, item.stockSistema ?? ''];
         });
-        exportStyledXlsx(`Factores_Metros_${getTodayISO()}.xlsx`, ['Código', 'Descripción', 'Longitud/Factor', 'Stock físico', 'Stock sistema (MT)'], rowsData);
+        exportStyledXlsx(`Factores_Stock_${getTodayISO()}.xlsx`, ['Código', 'Descripción', 'Longitud/Factor', 'Stock físico', 'Notas stock físico', 'Stock sistema (MT)'], rowsData);
       }
     }
 
@@ -4187,212 +4324,668 @@
     // 8. EXPORTACIÓN A EXCEL (.xlsx), TABLAS MAESTRAS Y PARSEO DE REQUERIMIENTOS
     // =========================================================================
     function exportStyledXlsx(filename, headers, rowsData) {
-      try {
-        if (typeof XLSX === 'undefined') {
-          showToast('No se pudo cargar la librería de Excel.', 'error');
-          return;
-        }
-
-        const aoa = [headers, ...rowsData];
-        const ws = XLSX.utils.aoa_to_sheet(aoa);
-
-        const borderStyle = {
-          top: { style: 'thin', color: { rgb: 'D1D5DB' } },
-          bottom: { style: 'thin', color: { rgb: 'D1D5DB' } },
-          left: { style: 'thin', color: { rgb: 'D1D5DB' } },
-          right: { style: 'thin', color: { rgb: 'D1D5DB' } }
-        };
-
-        const headerStyle = {
-          font: { name: 'Daytona', sz: 9, bold: true, color: { rgb: 'FFFFFF' } },
-          fill: { fgColor: { rgb: '4B4F54' } },
-          alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
-          border: {
-            top: { style: 'thin', color: { rgb: '4B4F54' } },
-            bottom: { style: 'medium', color: { rgb: 'FFD100' } },
-            left: { style: 'thin', color: { rgb: '6B7280' } },
-            right: { style: 'thin', color: { rgb: '6B7280' } }
-          }
-        };
-
-        const range = XLSX.utils.decode_range(ws['!ref']);
-        for (let r = range.s.r; r <= range.e.r; r++) {
-          for (let c = range.s.c; c <= range.e.c; c++) {
-            const cellRef = XLSX.utils.encode_cell({ r, c });
-            if (!ws[cellRef]) {
-              ws[cellRef] = { t: 's', v: '' };
-            }
-            if (r === 0) {
-              ws[cellRef].s = headerStyle;
-            } else {
-              const isAltRow = r % 2 === 0;
-              ws[cellRef].s = {
-                font: { name: 'Aptos', sz: 9, bold: false, color: { rgb: '1F2937' } },
-                fill: { fgColor: { rgb: isAltRow ? 'F9FAFB' : 'FFFFFF' } },
-                alignment: {
-                  horizontal: typeof ws[cellRef].v === 'number' ? 'right' : 'left',
-                  vertical: 'center',
-                  wrapText: true
-                },
-                border: borderStyle
-              };
-            }
-          }
-        }
-
-        ws['!cols'] = headers.map((h, colIdx) => {
-          let maxLen = String(h).length;
-          rowsData.forEach(row => {
-            const valStr = String(row[colIdx] ?? '');
-            if (valStr.length > maxLen) maxLen = valStr.length;
-          });
-          return { wch: Math.min(Math.max(maxLen + 4, 12), 45) };
-        });
-
-        ws['!rows'] = [
-          { hpt: 24 },
-          ...rowsData.map(() => ({ hpt: 19 }))
-        ];
-
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Datos');
-        XLSX.writeFile(wb, filename);
-        showToast(`Archivo ${filename} exportado correctamente.`, 'success');
-      } catch (err) {
-        console.error('Error exportando Excel:', err);
-        showToast('Ocurrió un error al generar el archivo Excel.', 'error');
-      }
-    }
-
-    function exportFilteredCSV(source) {
-      const rows = source === 'dashboard' ? getDashboardPeriodData() : getConsultaFilteredData();
-      if (rows.length === 0) {
-        showToast('No hay registros para exportar con los filtros actuales.', 'warning');
+      if (typeof XLSX === 'undefined') {
+        showToast('No se pudo cargar la librería de Excel (.xlsx).', 'error');
         return;
       }
 
+      const aoa = [headers, ...rowsData];
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+
+      const headerStyle = {
+        font: { name: 'Calibri', sz: 11, bold: true, color: { rgb: 'FFFFFF' } },
+        fill: { patternType: 'solid', fgColor: { rgb: '4B4F54' } },
+        alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+        border: {
+          top: { style: 'thin', color: { rgb: '383B3F' } },
+          bottom: { style: 'medium', color: { rgb: '383B3F' } },
+          left: { style: 'thin', color: { rgb: '383B3F' } },
+          right: { style: 'thin', color: { rgb: '383B3F' } }
+        }
+      };
+
+      const dataCellStyle = {
+        font: { name: 'Calibri', sz: 10, color: { rgb: '1F2937' } },
+        alignment: { vertical: 'center', wrapText: false },
+        border: {
+          top: { style: 'thin', color: { rgb: 'E5E7EB' } },
+          bottom: { style: 'thin', color: { rgb: 'E5E7EB' } },
+          left: { style: 'thin', color: { rgb: 'E5E7EB' } },
+          right: { style: 'thin', color: { rgb: 'E5E7EB' } }
+        }
+      };
+
+      const zebraFill = { patternType: 'solid', fgColor: { rgb: 'F9FAFB' } };
+      const numFmtComma = '#,##0.##';
+
+      const range = XLSX.utils.decode_range(ws['!ref']);
+      for (let R = range.s.r; R <= range.e.r; ++R) {
+        for (let C = range.s.c; C <= range.e.c; ++C) {
+          const cellRef = XLSX.utils.encode_cell({ r: R, c: C });
+          const cell = ws[cellRef];
+          if (!cell) continue;
+
+          if (R === 0) {
+            cell.s = headerStyle;
+          } else {
+            const isOddRow = R % 2 === 1;
+            const isNumeric = typeof cell.v === 'number' && !isNaN(cell.v);
+            cell.s = {
+              ...dataCellStyle,
+              fill: isOddRow ? zebraFill : { patternType: 'none' },
+              alignment: {
+                horizontal: isNumeric ? 'right' : 'left',
+                vertical: 'center'
+              },
+              ...(isNumeric ? { numFmt: numFmtComma } : {})
+            };
+          }
+        }
+      }
+
+      ws['!cols'] = headers.map((h, colIdx) => {
+        let maxLen = String(h || '').length;
+        for (let r = 0; r < rowsData.length; r++) {
+          const val = rowsData[r][colIdx];
+          const str = typeof val === 'number' ? formatNumberComma(val, 2) : String(val ?? '');
+          if (str.length > maxLen) maxLen = str.length;
+        }
+        return { wch: Math.min(Math.max(maxLen + 4, 12), 45) };
+      });
+
+      ws['!rows'] = [{ hpt: 24 }];
+
+      const wb = XLSX.utils.book_new();
+      const sheetName = filename.replace(/\.xlsx$/i, '').slice(0, 31) || 'Datos';
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+      XLSX.writeFile(wb, filename);
+      showToast(`Archivo "${filename}" exportado correctamente.`, 'success');
+    }
+
+    function exportFilteredCSV(mode) {
       const headers = [
-        'Serie', 'Fecha', 'Área', 'RQ', 'Destino', 'Contratista (Cía)', 'Código', 'Descripción',
-        'Unidad de medida', 'Cantidad despachada', 'Cantidad en unidades',
-        'Nota salida/otros', 'Responsable', 'Estado de acta'
+        'Serie', 'Fecha', 'Semana', 'Área', 'Responsable', 'RQ', 'Destino', 'Contratista (Cía)',
+        'Código', 'Descripción', 'Cantidad', 'Cantidad en unidades', 'Unidad', 'Nota salida/otros', 'Estado de acta', 'Observaciones'
       ];
-      const rowsData = rows.map(d => [
+      const sourceData = mode === 'consulta' ? getConsultaFilteredData() : despachos;
+      const rowsData = sourceData.map(d => [
         d.serie || formatSerie(getDespachoGroupId(d)),
         d.fecha,
+        d.semana,
         d.area,
+        normalizeResponsableValue(d.responsable),
         d.rq,
         d.destino,
         d.contratista || '',
         d.codigo,
         d.descripcion,
+        d.cantidad,
+        d.cantidadUnidades != null ? d.cantidadUnidades : '',
         d.unidad,
-        Number(d.cantidad) || 0,
-        d.cantidadUnidades != null ? Number(d.cantidadUnidades) : '',
-        d.notaSalida || '',
-        normalizeResponsableValue(d.responsable),
-        normalizeEstadoActaValue(d.notaSalida, d.estadoActa)
+        d.notaSalida,
+        normalizeEstadoActaValue(d.notaSalida, d.estadoActa),
+        d.observaciones
       ]);
 
-      exportStyledXlsx(`Despachos_${source}_${getTodayISO()}.xlsx`, headers, rowsData);
+      const fileName = mode === 'consulta'
+        ? `Consulta_Despachos_${getTodayISO()}.xlsx`
+        : `Reporte_Despachos_${getTodayISO()}.xlsx`;
+      exportStyledXlsx(fileName, headers, rowsData);
+    }
+
+    function exportMaestroMaterialesCSV() {
+      const headers = ['codigo', 'descripcion', 'unidade medida', 'stock referencial', 'activo'];
+      const rowsData = maestroMateriales.map(m => [
+        m.codigo,
+        m.descripcion,
+        m.unidad,
+        m.stock,
+        m.activo ? 'SI' : 'NO'
+      ]);
+      exportStyledXlsx(`Maestro_Materiales_${getTodayISO()}.xlsx`, headers, rowsData);
+    }
+
+    function parseDelimitedLine(line, delimiter) {
+      const result = [];
+      let current = '';
+      let inQuotes = false;
+
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i];
+        if (inQuotes) {
+          if (ch === '"' && line[i + 1] === '"') {
+            current += '"';
+            i++;
+          } else if (ch === '"') {
+            inQuotes = false;
+          } else {
+            current += ch;
+          }
+        } else if (ch === '"') {
+          inQuotes = true;
+        } else if (ch === delimiter) {
+          result.push(current.trim());
+          current = '';
+        } else {
+          current += ch;
+        }
+      }
+      result.push(current.trim());
+      return result;
+    }
+
+    function parseCsvToRows(text) {
+      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      if (lines.length === 0) return [];
+      const firstLine = lines[0];
+      const commaCount = (firstLine.match(/,/g) || []).length;
+      const semiCount = (firstLine.match(/;/g) || []).length;
+      const tabCount = (firstLine.match(/\t/g) || []).length;
+
+      let delimiter = ',';
+      if (tabCount > commaCount && tabCount >= semiCount) delimiter = '\t';
+      else if (semiCount > commaCount) delimiter = ';';
+
+      return lines.map(l => parseDelimitedLine(l, delimiter));
+    }
+
+    function parseSheetRowsToObjects(rows) {
+      if (!Array.isArray(rows) || rows.length === 0) return [];
+
+      const headerKeywords = [
+        'requisicionnumero', 'requisicion', 'numero rq', 'nro rq', 'rq',
+        'item', 'codigo', 'codigomaterial', 'cod_item',
+        'descripcion', 'cantidadpedida', 'cantidad pedida', 'cant pedida',
+        'cantidadpendiente', 'cantidad pendiente', 'saldo'
+      ];
+
+      let headerRowIdx = -1;
+      for (let i = 0; i < Math.min(rows.length, 25); i++) {
+        const cellsNorm = rows[i].map(c => normalizeSearchText(String(c || '')).replace(/[^a-z0-9]/g, ''));
+        const hits = cellsNorm.filter(c => headerKeywords.includes(c)).length;
+        if (hits >= 2) {
+          headerRowIdx = i;
+          break;
+        }
+      }
+
+      if (headerRowIdx === -1) return [];
+
+      const rawHeaders = rows[headerRowIdx].map(h => String(h || '').trim());
+      const objects = [];
+
+      for (let r = headerRowIdx + 1; r < rows.length; r++) {
+        const row = rows[r];
+        if (!row || row.every(c => String(c ?? '').trim() === '')) continue;
+
+        const obj = {};
+        let hasValue = false;
+        for (let c = 0; c < rawHeaders.length; c++) {
+          const hName = rawHeaders[c] || `col_${c}`;
+          const val = row[c] !== undefined && row[c] !== null ? String(row[c]).trim() : '';
+          if (val !== '') hasValue = true;
+          obj[hName] = val;
+        }
+        if (hasValue) objects.push(obj);
+      }
+
+      return objects;
+    }
+
+    function parseHtmlTableToObjects(htmlString) {
+      try {
+        const parser = new DOMParser();
+        const doc = parser.parseFromString(htmlString, 'text/html');
+        const table = doc.querySelector('table');
+        if (!table) return [];
+
+        const trList = [...table.querySelectorAll('tr')];
+        if (trList.length === 0) return [];
+
+        const rows = trList.map(tr =>
+          [...tr.querySelectorAll('th, td')].map(cell => (cell.textContent || '').trim())
+        );
+
+        return parseSheetRowsToObjects(rows);
+      } catch (err) {
+        console.error('Error parseando tabla HTML de .xls:', err);
+        return [];
+      }
+    }
+
+    function parseNumericCell(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      let str = String(val ?? '').trim();
+      if (!str) return 0;
+      str = str.replace(/[^\d.,-]/g, '');
+      if (!str) return 0;
+
+      if (str.includes(',') && str.includes('.')) {
+        if (str.lastIndexOf(',') > str.lastIndexOf('.')) {
+          str = str.replace(/\./g, '').replace(',', '.');
+        } else {
+          str = str.replace(/,/g, '');
+        }
+      } else if (str.includes(',')) {
+        const parts = str.split(',');
+        if (parts.length === 2 && parts[1].length <= 3 && !/^\d{1,3}(,\d{3})+$/.test(str)) {
+          str = str.replace(',', '.');
+        } else {
+          str = str.replace(/,/g, '');
+        }
+      }
+
+      const num = parseFloat(str);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function normalizeRequerimientoRecords(rawObjects) {
+      const normalized = [];
+
+      rawObjects.forEach(raw => {
+        const entries = Object.entries(raw);
+        let rq = '';
+        let codigo = '';
+        let descripcion = '';
+        let cantPedida = null;
+        let cantRecibida = null;
+        let cantPendienteExplicit = null;
+
+        entries.forEach(([key, val]) => {
+          const k = normalizeSearchText(key).replace(/[^a-z0-9]/g, '');
+          const vStr = String(val ?? '').trim();
+
+          if (!rq && (k === 'requisicionnumero' || k === 'numerorequisicion' || k === 'nrorequisicion' || k === 'rq' || k === 'numerorq' || k === 'nrorq' || k === 'requisicion')) {
+            rq = vStr;
+          } else if (!codigo && (k === 'item' || k === 'codigo' || k === 'codigomaterial' || k === 'coditem' || k === 'codmaterial' || k === 'material')) {
+            codigo = vStr.toUpperCase();
+          } else if (!descripcion && (k === 'descripcion' || k === 'detalle' || k === 'descripcionitem' || k === 'nombre')) {
+            descripcion = vStr;
+          } else if (cantPedida === null && (k === 'cantidadpedida' || k === 'cantpedida' || k === 'pedida' || k === 'cantidadsolicitada' || k === 'solicitada')) {
+            cantPedida = parseNumericCell(val);
+          } else if (cantRecibida === null && (k === 'cantidadrecibida' || k === 'cantrecibida' || k === 'recibida' || k === 'cantidaddespachada' || k === 'despachada' || k === 'atendida')) {
+            cantRecibida = parseNumericCell(val);
+          } else if (cantPendienteExplicit === null && (k === 'cantidadpendiente' || k === 'cantpendiente' || k === 'pendiente' || k === 'saldo' || k === 'saldopendiente')) {
+            cantPendienteExplicit = parseNumericCell(val);
+          }
+        });
+
+        if (!rq || !codigo) return;
+
+        const pedida = cantPedida ?? 0;
+        const recibida = cantRecibida ?? 0;
+        const pendiente = cantPendienteExplicit !== null
+          ? cantPendienteExplicit
+          : (pedida - recibida);
+
+        if (pendiente > 0) {
+          normalized.push({
+            rq,
+            codigo,
+            descripcion,
+            cantidadPedida: pedida,
+            cantidadRecibida: recibida,
+            cantidadPendiente: pendiente
+          });
+        }
+      });
+
+      return normalized;
+    }
+
+    function handleImportRequerimientosFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const fileName = file.name.toLowerCase();
+      const reader = new FileReader();
+
+      const processParsedObjects = (objs) => {
+        const pendingRows = normalizeRequerimientoRecords(objs);
+        if (pendingRows.length === 0) {
+          showToast('No se encontraron ítems con saldo pendiente (CantidadPedida > CantidadRecibida) o faltan columnas RequisicionNumero / Item.', 'warning');
+          event.target.value = '';
+          return;
+        }
+
+        requerimientosPendientes = pendingRows;
+        rqsCompletadosSet.clear();
+        const now = new Date();
+        requerimientosMeta = {
+          lastUpdated: `${file.name} (${now.toLocaleDateString('es-PE')} ${now.toLocaleTimeString('es-PE', { hour: '2-digit', minute: '2-digit' })})`
+        };
+
+        saveLocalOnly();
+        updateRqBadgesAndDatalist();
+        rqCurrentPage = 1;
+        renderRequerimientosMasterTable();
+        if (activeViewName === 'registro') {
+          handleRqInputChange();
+        }
+
+        const uniqueRqsCount = new Set(pendingRows.map(r => r.rq)).size;
+        showToast(`Cargados ${formatNumberComma(pendingRows.length)} ítem(s) pendientes en ${formatNumberComma(uniqueRqsCount)} RQ(s).`, 'success');
+        event.target.value = '';
+      };
+
+      if (fileName.endsWith('.csv')) {
+        reader.onload = (e) => {
+          const text = String(e.target?.result || '');
+          const rows = parseCsvToRows(text);
+          processParsedObjects(parseSheetRowsToObjects(rows));
+        };
+        reader.readAsText(file, 'utf-8');
+      } else {
+        reader.onload = (e) => {
+          const data = e.target?.result;
+          let objs = [];
+          if (typeof XLSX !== 'undefined') {
+            try {
+              const wb = XLSX.read(data, { type: 'array' });
+              const firstSheetName = wb.SheetNames[0];
+              if (firstSheetName) {
+                const ws = wb.Sheets[firstSheetName];
+                const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+                objs = parseSheetRowsToObjects(rows);
+              }
+            } catch (xlsxErr) {
+              console.warn('Fallo lectura binaria XLSX, intentando HTML/texto:', xlsxErr);
+            }
+          }
+
+          if (objs.length === 0) {
+            const textDecoder = new TextDecoder('utf-8');
+            const rawText = typeof data === 'string' ? data : textDecoder.decode(data);
+            if (/<table[\s>]/i.test(rawText)) {
+              objs = parseHtmlTableToObjects(rawText);
+            } else {
+              objs = parseSheetRowsToObjects(parseCsvToRows(rawText));
+            }
+          }
+
+          processParsedObjects(objs);
+        };
+        reader.readAsArrayBuffer(file);
+      }
+    }
+
+    function exportRequerimientosPendientesExcel() {
+      if (requerimientosPendientes.length === 0) {
+        showToast('No hay requerimientos pendientes cargados para exportar.', 'warning');
+        return;
+      }
+      const headers = ['RequisicionNumero', 'Item', 'Descripcion', 'CantidadPedida', 'CantidadRecibida', 'CantidadPendiente'];
+      const rowsData = requerimientosPendientes.map(r => [
+        r.rq,
+        r.codigo,
+        r.descripcion,
+        r.cantidadPedida,
+        r.cantidadRecibida,
+        r.cantidadPendiente
+      ]);
+      exportStyledXlsx(`Requerimientos_Pendientes_${getTodayISO()}.xlsx`, headers, rowsData);
+    }
+
+    function confirmClearRequerimientos() {
+      if (requerimientosPendientes.length === 0) {
+        showToast('La tabla de requerimientos ya está vacía.', 'warning');
+        return;
+      }
+      showConfirmModal(
+        'Limpiar Requerimientos (RQ)',
+        '¿Deseas eliminar todos los ítems pendientes de RQ cargados?',
+        () => {
+          requerimientosPendientes = [];
+          rqsCompletadosSet.clear();
+          requerimientosMeta = { lastUpdated: '' };
+          activeRqDraftItems = [];
+          activeRqMatchedNumber = '';
+          renderRqPendingPanel();
+          saveLocalOnly();
+          updateRqBadgesAndDatalist();
+          renderRequerimientosMasterTable();
+          showToast('Requerimientos pendientes limpiados.', 'success');
+        }
+      );
+    }
+
+    function getFilteredRequerimientos() {
+      const q = normalizeSearchText(document.getElementById('rq-master-search')?.value || '');
+      if (!q) return requerimientosPendientes;
+      return requerimientosPendientes.filter(r =>
+        normalizeSearchText(r.rq).includes(q) ||
+        normalizeSearchText(r.codigo).includes(q) ||
+        normalizeSearchText(r.descripcion).includes(q)
+      );
+    }
+
+    function handleRqMasterSearchInput() {
+      rqCurrentPage = 1;
+      renderRequerimientosMasterTable();
+    }
+
+    function clearRqMasterSearch() {
+      const input = document.getElementById('rq-master-search');
+      if (input) input.value = '';
+      rqCurrentPage = 1;
+      renderRequerimientosMasterTable();
+    }
+
+    function changeRqPage(delta) {
+      rqCurrentPage = Math.max(1, rqCurrentPage + delta);
+      renderRequerimientosMasterTable();
+    }
+
+    function renderRequerimientosMasterTable() {
+      const tbody = document.getElementById('maestro-rq-tbody');
+      if (!tbody) return;
+
+      const uniqueRqsAll = new Set(requerimientosPendientes.map(r => r.rq).filter(Boolean)).size;
+      const totalQtyAll = requerimientosPendientes.reduce((acc, r) => acc + (Number(r.cantidadPendiente) || 0), 0);
+
+      const kpiRqs = document.getElementById('rq-master-kpi-rqs');
+      const kpiItems = document.getElementById('rq-master-kpi-items');
+      const kpiQty = document.getElementById('rq-master-kpi-qty');
+      if (kpiRqs) kpiRqs.textContent = formatNumberComma(uniqueRqsAll);
+      if (kpiItems) kpiItems.textContent = formatNumberComma(requerimientosPendientes.length);
+      if (kpiQty) kpiQty.textContent = formatNumberComma(totalQtyAll, 2);
+
+      const filtered = getFilteredRequerimientos();
+      const pageSize = 50;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      if (rqCurrentPage > totalPages) rqCurrentPage = totalPages;
+
+      const startIdx = (rqCurrentPage - 1) * pageSize;
+      const endIdx = Math.min(startIdx + pageSize, filtered.length);
+      const pageItems = filtered.slice(startIdx, endIdx);
+
+      const countLabel = document.getElementById('rq-master-count');
+      if (countLabel) {
+        countLabel.textContent = filtered.length === 0
+          ? 'Mostrando 0 registros'
+          : `Mostrando ${formatNumberComma(startIdx + 1)}–${formatNumberComma(endIdx)} de ${formatNumberComma(filtered.length)} ítems pendientes`;
+      }
+
+      const pageInfo = document.getElementById('rq-page-info');
+      if (pageInfo) pageInfo.textContent = `Página ${formatNumberComma(rqCurrentPage)} de ${formatNumberComma(totalPages)}`;
+
+      const prevBtn = document.getElementById('rq-prev-page-btn');
+      const nextBtn = document.getElementById('rq-next-page-btn');
+      if (prevBtn) prevBtn.disabled = rqCurrentPage <= 1 || filtered.length === 0;
+      if (nextBtn) nextBtn.disabled = rqCurrentPage >= totalPages || filtered.length === 0;
+
+      if (pageItems.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400 text-sm">No hay requerimientos pendientes cargados o que coincidan con la búsqueda.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = pageItems.map(r => `
+        <tr class="hover:bg-gray-50 transition">
+          <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${r.rq}</td>
+          <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-gray-800">${r.codigo}</td>
+          <td class="py-3 px-4 text-gray-700">${r.descripcion || '-'}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-right text-gray-600">${formatNumberPE(r.cantidadPedida)}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-right text-gray-600">${formatNumberPE(r.cantidadRecibida)}</td>
+          <td class="py-3 px-4 whitespace-nowrap text-right font-extrabold text-green-800">${formatNumberPE(r.cantidadPendiente)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function handleImportMaterialesCSV(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      const fileName = file.name.toLowerCase();
+      const reader = new FileReader();
+
+      const processImportedRows = (rows) => {
+        if (!rows || rows.length === 0) {
+          showToast('El archivo está vacío.', 'warning');
+          return;
+        }
+
+        const firstCells = rows[0].map(c => c.toLowerCase());
+        const hasHeader = firstCells.some(c => c.includes('codigo') || c.includes('código') || c.includes('descripcion') || c.includes('descripción'));
+        const startRow = hasHeader ? 1 : 0;
+
+        let added = 0;
+        let updated = 0;
+
+        for (let i = startRow; i < rows.length; i++) {
+          const cols = rows[i];
+          if (!cols || cols.length === 0) continue;
+
+          const codigo = (cols[0] || '').trim().toUpperCase();
+          const descripcion = (cols[1] || '').trim();
+          const unidad = ((cols[2] || 'UND').trim() || 'UND').toUpperCase();
+          const stockParsed = parseFloat((cols[3] || '0').replace(',', '.'));
+          const stock = isNaN(stockParsed) ? 0 : stockParsed;
+
+          if (!codigo || !descripcion) continue;
+
+          const existingIdx = maestroMateriales.findIndex(m => m.codigo.toUpperCase() === codigo);
+          if (existingIdx >= 0) {
+            maestroMateriales[existingIdx] = {
+              ...maestroMateriales[existingIdx],
+              codigo,
+              descripcion,
+              unidad,
+              stock,
+              activo: true
+            };
+            updated++;
+          } else {
+            maestroMateriales.push({
+              codigo,
+              descripcion,
+              unidad,
+              stock,
+              activo: true
+            });
+            added++;
+          }
+        }
+
+        if (added === 0 && updated === 0) {
+          showToast('No se encontraron filas válidas (codigo, descripcion, unidade medida, stock referencial).', 'warning');
+          return;
+        }
+
+        saveAllToStorage();
+        matCurrentPage = 1;
+        renderMaestrosTables();
+        showToast(`Importación exitosa: ${formatNumberComma(added)} agregado(s), ${formatNumberComma(updated)} actualizado(s) y sincronizado con Supabase.`, 'success');
+        event.target.value = '';
+      };
+
+      if (fileName.endsWith('.xlsx') || fileName.endsWith('.xls')) {
+        reader.onload = (e) => {
+          try {
+            if (typeof XLSX === 'undefined') {
+              showToast('No se pudo cargar la librería de Excel (.xlsx).', 'error');
+              return;
+            }
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const firstSheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[firstSheetName];
+            const rawRows = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+            const rows = rawRows.map(r => r.map(cell => String(cell ?? '').trim()));
+            processImportedRows(rows);
+          } catch (err) {
+            console.error('Error leyendo archivo Excel:', err);
+            showToast('Error al leer el archivo Excel.', 'error');
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        reader.onload = (e) => {
+          const text = e.target?.result || '';
+          const rows = parseCsvToRows(text);
+          processImportedRows(rows);
+        };
+        reader.readAsText(file, 'utf-8');
+      }
     }
 
     function switchMasterTab(tabName) {
-      const panelMat = document.getElementById('master-panel-materiales');
-      const panelAreas = document.getElementById('master-panel-areas');
-      const panelRq = document.getElementById('master-panel-requerimientos');
-      const btnMat = document.getElementById('tab-btn-materiales');
-      const btnAreas = document.getElementById('tab-btn-areas');
-      const btnRq = document.getElementById('tab-btn-requerimientos');
+      const panels = {
+        materiales: 'master-panel-materiales',
+        areas: 'master-panel-areas',
+        requerimientos: 'master-panel-requerimientos'
+      };
+      const buttons = {
+        materiales: 'tab-btn-materiales',
+        areas: 'tab-btn-areas',
+        requerimientos: 'tab-btn-requerimientos'
+      };
 
-      const activeBtnClass = 'px-4 py-2 rounded-xl text-sm font-semibold bg-slateOps text-white transition';
-      const inactiveBtnClass = 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition';
+      Object.keys(panels).forEach(k => {
+        const el = document.getElementById(panels[k]);
+        if (el) el.classList.toggle('hidden', k !== tabName);
+      });
 
-      panelMat.classList.add('hidden');
-      panelAreas.classList.add('hidden');
-      panelRq.classList.add('hidden');
-      btnMat.className = inactiveBtnClass;
-      btnAreas.className = inactiveBtnClass;
-      btnRq.className = `${inactiveBtnClass} flex items-center gap-1.5`;
-
-      if (tabName === 'materiales') {
-        panelMat.classList.remove('hidden');
-        btnMat.className = activeBtnClass;
-      } else if (tabName === 'areas') {
-        panelAreas.classList.remove('hidden');
-        btnAreas.className = activeBtnClass;
-      } else if (tabName === 'requerimientos') {
-        panelRq.classList.remove('hidden');
-        btnRq.className = `${activeBtnClass} flex items-center gap-1.5`;
-      }
-      renderMaestrosTables();
-    }
-
-    function handleSaveMaterial(e) {
-      e.preventDefault();
-      const editIdx = parseInt(document.getElementById('mat-edit-index').value, 10);
-      const codigo = document.getElementById('mat-codigo').value.trim().toUpperCase();
-      const descripcion = document.getElementById('mat-descripcion').value.trim();
-      const unidad = document.getElementById('mat-unidad').value;
-      const stock = parseFloat(document.getElementById('mat-stock').value) || 0;
-      const activo = document.getElementById('mat-activo').checked;
-
-      if (!codigo || !descripcion) {
-        showToast('Completa el código y la descripción del material.', 'warning');
-        return;
-      }
-
-      const duplicateIdx = maestroMateriales.findIndex((m, idx) => m.codigo.toUpperCase() === codigo && idx !== editIdx);
-      if (duplicateIdx !== -1) {
-        showToast(`Ya existe un material con el código ${codigo}.`, 'warning');
-        return;
-      }
-
-      const payload = { codigo, descripcion, unidad, stock, activo };
-      if (editIdx >= 0 && editIdx < maestroMateriales.length) {
-        const oldCode = maestroMateriales[editIdx].codigo;
-        maestroMateriales[editIdx] = payload;
-        if (oldCode !== codigo) {
-          deleteFromSupabase('maestro_materiales', 'codigo', [oldCode]);
+      Object.keys(buttons).forEach(k => {
+        const btn = document.getElementById(buttons[k]);
+        if (!btn) return;
+        if (k === tabName) {
+          btn.className = k === 'requerimientos'
+            ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-slateOps text-white transition flex items-center gap-1.5'
+            : 'px-4 py-2 rounded-xl text-sm font-semibold bg-slateOps text-white transition';
+        } else {
+          btn.className = k === 'requerimientos'
+            ? 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition flex items-center gap-1.5'
+            : 'px-4 py-2 rounded-xl text-sm font-semibold bg-white text-gray-600 hover:bg-gray-100 transition';
         }
-        showToast(`Material ${codigo} actualizado.`, 'success');
-      } else {
-        maestroMateriales.push(payload);
-        showToast(`Material ${codigo} agregado al maestro.`, 'success');
+      });
+
+      if (tabName === 'requerimientos') {
+        renderRequerimientosMasterTable();
       }
-
-      saveAllToStorage();
-      cancelEditMaterial();
-      renderMaestrosTables();
     }
 
-    function startEditMaterial(idx) {
-      const m = maestroMateriales[idx];
-      if (!m) return;
-      document.getElementById('mat-edit-index').value = idx;
-      document.getElementById('mat-codigo').value = m.codigo;
-      document.getElementById('mat-descripcion').value = m.descripcion;
-      document.getElementById('mat-unidad').value = m.unidad;
-      document.getElementById('mat-stock').value = m.stock;
-      document.getElementById('mat-activo').checked = Boolean(m.activo);
-      document.getElementById('mat-form-title').textContent = `Editando Material: ${m.codigo}`;
-      document.getElementById('mat-cancel-edit').classList.remove('hidden');
+    function getFilteredMaterials() {
+      const rawSearch = (document.getElementById('mat-search-codigo')?.value || '').trim().toUpperCase();
+      if (!rawSearch) {
+        return maestroMateriales.map((mat, idx) => ({ mat, idx }));
+      }
+      const terms = rawSearch.split(/[\s,;]+/).map(t => t.trim()).filter(Boolean);
+      if (terms.length === 0) {
+        return maestroMateriales.map((mat, idx) => ({ mat, idx }));
+      }
+      return maestroMateriales
+        .map((mat, idx) => ({ mat, idx }))
+        .filter(({ mat }) => {
+          const codeUpper = String(mat.codigo || '').toUpperCase();
+          return terms.some(term => codeUpper.includes(term));
+        });
     }
 
-    function cancelEditMaterial() {
-      document.getElementById('form-maestro-material').reset();
-      document.getElementById('mat-edit-index').value = '-1';
-      document.getElementById('mat-stock').value = '0';
-      document.getElementById('mat-activo').checked = true;
-      document.getElementById('mat-form-title').textContent = 'Agregar / Editar Material';
-      document.getElementById('mat-cancel-edit').classList.add('hidden');
-    }
-
-    function toggleMaterialActivo(idx) {
-      if (!maestroMateriales[idx]) return;
-      maestroMateriales[idx].activo = !maestroMateriales[idx].activo;
-      saveAllToStorage();
-      renderMaestrosTables();
-      showToast(`Estado de ${maestroMateriales[idx].codigo} actualizado.`, 'success');
+    function getMaterialPageSize() {
+      const raw = document.getElementById('mat-page-size')?.value || '100';
+      if (raw === 'ALL') return Infinity;
+      const n = parseInt(raw, 10);
+      return isNaN(n) || n <= 0 ? 100 : n;
     }
 
     function handleMatSearchInput() {
@@ -4417,687 +5010,276 @@
       renderMaestrosTables();
     }
 
-    function toggleSelectMaterial(codigo) {
-      if (selectedMaterialCodes.has(codigo)) {
-        selectedMaterialCodes.delete(codigo);
+    function toggleSelectMaterialCode(code) {
+      if (selectedMaterialCodes.has(code)) {
+        selectedMaterialCodes.delete(code);
       } else {
-        selectedMaterialCodes.add(codigo);
+        selectedMaterialCodes.add(code);
       }
+      syncMaterialSelectionUI();
       renderMaestrosTables();
     }
 
     function toggleSelectAllMaterials(checked) {
-      const matSearchVal = (document.getElementById('mat-search-codigo')?.value || '').trim().toLowerCase();
-      const filtered = maestroMateriales.filter(m =>
-        !matSearchVal || String(m.codigo || '').toLowerCase().includes(matSearchVal)
-      );
-      const pageSizeRaw = document.getElementById('mat-page-size')?.value || '100';
-      const pageSize = pageSizeRaw === 'ALL' ? filtered.length : Math.max(1, parseInt(pageSizeRaw, 10) || 100);
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-      const safePage = Math.min(matCurrentPage, totalPages);
-      const start = (safePage - 1) * pageSize;
-      const pageRows = filtered.slice(start, start + pageSize);
+      const filtered = getFilteredMaterials();
+      const pageSize = getMaterialPageSize();
+      const totalPages = pageSize === Infinity ? 1 : Math.max(1, Math.ceil(filtered.length / pageSize));
+      const safePage = Math.min(Math.max(1, matCurrentPage), totalPages);
+      const startIdx = pageSize === Infinity ? 0 : (safePage - 1) * pageSize;
+      const endIdx = pageSize === Infinity ? filtered.length : Math.min(startIdx + pageSize, filtered.length);
+      const pageItems = filtered.slice(startIdx, endIdx);
 
-      if (checked) {
-        pageRows.forEach(m => selectedMaterialCodes.add(m.codigo));
-      } else {
-        pageRows.forEach(m => selectedMaterialCodes.delete(m.codigo));
-      }
+      pageItems.forEach(({ mat }) => {
+        if (checked) {
+          selectedMaterialCodes.add(mat.codigo);
+        } else {
+          selectedMaterialCodes.delete(mat.codigo);
+        }
+      });
+      syncMaterialSelectionUI();
       renderMaestrosTables();
     }
 
     function clearAllMaterialSelections() {
       selectedMaterialCodes.clear();
+      syncMaterialSelectionUI();
       renderMaestrosTables();
     }
 
-    function confirmDeleteSingleMaterial(codigo) {
-      const mat = maestroMateriales.find(m => m.codigo === codigo);
-      if (!mat) return;
-      showConfirmModal(
-        'Eliminar Material',
-        `¿Estás seguro de eliminar el material ${mat.codigo} (${mat.descripcion}) del maestro y de Supabase?`,
-        async () => {
-          maestroMateriales = maestroMateriales.filter(m => m.codigo !== codigo);
-          selectedMaterialCodes.delete(codigo);
-          saveLocalOnly();
-          await deleteFromSupabase('maestro_materiales', 'codigo', [codigo]);
-          renderMaestrosTables();
-          showToast(`Material ${codigo} eliminado.`, 'success');
-        }
-      );
+    function syncMaterialSelectionUI() {
+      const count = selectedMaterialCodes.size;
+      const bulkBar = document.getElementById('mat-bulk-bar');
+      if (!bulkBar) return;
+
+      if (count > 0) {
+        bulkBar.classList.remove('hidden');
+        document.getElementById('mat-selected-count').textContent = formatNumberComma(count);
+        document.getElementById('mat-delete-btn-label').textContent =
+          count === 1 ? 'Eliminar Material Seleccionado' : `Eliminar Seleccionados (${formatNumberComma(count)})`;
+      } else {
+        bulkBar.classList.add('hidden');
+      }
     }
 
     function confirmDeleteSelectedMaterials() {
-      const codes = [...selectedMaterialCodes];
-      if (codes.length === 0) return;
+      const codesToDelete = [...selectedMaterialCodes];
+      if (codesToDelete.length === 0) return;
 
-      const label = codes.length === 1
-        ? `el material ${codes[0]}`
-        : `los ${codes.length} materiales seleccionados`;
+      const label = codesToDelete.length === 1
+        ? `el material "${codesToDelete[0]}"`
+        : `los ${formatNumberComma(codesToDelete.length)} materiales seleccionados`;
 
       showConfirmModal(
-        'Eliminar Materiales en Grupo',
+        'Eliminar Materiales Seleccionados',
         `¿Estás seguro de eliminar ${label}? Esta acción también los eliminará de Supabase.`,
         async () => {
-          maestroMateriales = maestroMateriales.filter(m => !selectedMaterialCodes.has(m.codigo));
+          const codeSet = new Set(codesToDelete.map(c => c.toUpperCase()));
+          maestroMateriales = maestroMateriales.filter(m => !codeSet.has(m.codigo.toUpperCase()));
           selectedMaterialCodes.clear();
+
+          const editIdxInput = document.getElementById('mat-edit-index');
+          if (editIdxInput && Number(editIdxInput.value) >= 0) {
+            cancelEditMaterial();
+          }
+
           saveLocalOnly();
-          await deleteFromSupabase('maestro_materiales', 'codigo', codes);
+          await deleteFromSupabase('maestro_materiales', 'codigo', codesToDelete);
+          syncMaterialSelectionUI();
           renderMaestrosTables();
-          showToast('Materiales seleccionados eliminados.', 'success');
+          showToast(`${formatNumberComma(codesToDelete.length)} material(es) eliminado(s).`, 'success');
         }
       );
     }
 
-    function exportMaestroMaterialesCSV() {
-      const headers = ['codigo', 'descripcion', 'unidade medida', 'stock referencial'];
-      const rowsData = maestroMateriales.map(m => [
-        m.codigo,
-        m.descripcion,
-        m.unidad,
-        Number(m.stock) || 0
-      ]);
-      exportStyledXlsx('Maestro_materiales.xlsx', headers, rowsData);
-    }
-
-    function handleImportMaterialesCSV(event) {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) return;
-
-      if (typeof XLSX === 'undefined') {
-        showToast('Librería de Excel no disponible.', 'error');
-        return;
-      }
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = new Uint8Array(e.target.result);
-          const workbook = XLSX.read(data, { type: 'array' });
-          const firstSheetName = workbook.SheetNames[0];
-          if (!firstSheetName) {
-            showToast('Archivo no cumple con el formato', 'error');
-            return;
-          }
-
-          const worksheet = workbook.Sheets[firstSheetName];
-          const aoa = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
-
-          if (!aoa || aoa.length < 2) {
-            showToast('Archivo no cumple con el formato', 'error');
-            return;
-          }
-
-          const expectedHeaders = ['codigo', 'descripcion', 'unidade medida', 'stock referencial'];
-          const actualHeaders = aoa[0].slice(0, 4).map(h => String(h).trim().toLowerCase());
-
-          const headersMatch = expectedHeaders.every((exp, i) => actualHeaders[i] === exp);
-          if (!headersMatch || aoa[0].length < 4) {
-            showToast('Archivo no cumple con el formato', 'error');
-            return;
-          }
-
-          const importedRows = [];
-          for (let i = 1; i < aoa.length; i++) {
-            const row = aoa[i];
-            const hasAnyValue = row.some(cell => String(cell ?? '').trim() !== '');
-            if (!hasAnyValue) continue;
-
-            const codigo = String(row[0] ?? '').trim();
-            const descripcion = String(row[1] ?? '').trim();
-            const unidad = String(row[2] ?? '').trim();
-            const stockRaw = parseFloat(String(row[3] ?? '').replace(',', '.'));
-            const stock = isNaN(stockRaw) ? 0 : stockRaw;
-
-            if (!codigo || !descripcion) {
-              showToast('Archivo no cumple con el formato', 'error');
-              return;
-            }
-
-            importedRows.push({
-              codigo,
-              descripcion,
-              unidad,
-              stock,
-              activo: true
-            });
-          }
-
-          if (importedRows.length === 0) {
-            showToast('Archivo no cumple con el formato', 'error');
-            return;
-          }
-
-          maestroMateriales = importedRows;
-          matCurrentPage = 1;
-          const importedCount = importedRows.length;
-
-          saveAllToStorage();
-          renderMaestrosTables();
-          showToast(`Se cargaron ${importedCount} registro(s) y se sincronizaron con Supabase.`, 'success');
-        } catch (err) {
-          console.error('Error al importar archivo:', err);
-          showToast('Archivo no cumple con el formato', 'error');
-        }
-      };
-
-      reader.readAsArrayBuffer(file);
-    }
-
-    // =========================================================================
-    // 8B. PARSEO E IMPORTACIÓN DEL ARCHIVO DE REQUERIMIENTOS (.xls BIFF2 / .xlsx)
-    // =========================================================================
-    function isLegacyBiff2Buffer(bytes) {
-      // BIFF2 BOF record starts with 0x09 0x00 0x04 0x00 0x02 0x00
-      return bytes.length >= 8 &&
-        bytes[0] === 0x09 && bytes[1] === 0x00 &&
-        bytes[2] === 0x04 && bytes[3] === 0x00;
-    }
-
-    function parseLegacyBiff2ToRows(bytes) {
-      const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-      const decoder = new TextDecoder('latin1');
-      let pos = 0;
-      const rowsMap = new Map();
-
-      const setCell = (r, c, val) => {
-        let rowArr = rowsMap.get(r);
-        if (!rowArr) {
-          rowArr = [];
-          rowsMap.set(r, rowArr);
-        }
-        rowArr[c] = val;
-      };
-
-      while (pos + 4 <= bytes.length) {
-        const recType = view.getUint16(pos, true);
-        const recLen = view.getUint16(pos + 2, true);
-        const dataStart = pos + 4;
-        if (dataStart + recLen > bytes.length) break;
-
-        if (recType === 0x0004 && recLen >= 8) {
-          // LABEL (BIFF2)
-          const r = view.getUint16(dataStart, true);
-          const c = view.getUint16(dataStart + 2, true);
-          const slen = bytes[dataStart + 7];
-          const str = decoder.decode(bytes.subarray(dataStart + 8, Math.min(dataStart + 8 + slen, dataStart + recLen)));
-          setCell(r, c, str);
-        } else if (recType === 0x0003 && recLen >= 15) {
-          // NUMBER (BIFF2 IEEE-754 float64)
-          const r = view.getUint16(dataStart, true);
-          const c = view.getUint16(dataStart + 2, true);
-          const num = view.getFloat64(dataStart + 7, true);
-          setCell(r, c, num);
-        } else if (recType === 0x0002 && recLen >= 9) {
-          // INTEGER (BIFF2 uint16)
-          const r = view.getUint16(dataStart, true);
-          const c = view.getUint16(dataStart + 2, true);
-          const num = view.getUint16(dataStart + 7, true);
-          setCell(r, c, num);
-        }
-
-        pos = dataStart + recLen;
-      }
-
-      const sortedRowIndices = [...rowsMap.keys()].sort((a, b) => a - b);
-      return sortedRowIndices.map(r => rowsMap.get(r) || []);
-    }
-
-    function findHeaderColumnIndex(headersLower, candidates) {
-      for (const cand of candidates) {
-        const idx = headersLower.indexOf(cand);
-        if (idx !== -1) return idx;
-      }
-      return -1;
-    }
-
-    function handleImportRequerimientosFile(event) {
-      const file = event.target.files?.[0];
-      event.target.value = '';
-      if (!file) return;
-
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const bytes = new Uint8Array(e.target.result);
-          let aoa = [];
-
-          if (isLegacyBiff2Buffer(bytes)) {
-            aoa = parseLegacyBiff2ToRows(bytes);
-          } else {
-            if (typeof XLSX === 'undefined') {
-              showToast('Librería de Excel no disponible.', 'error');
-              return;
-            }
-            const workbook = XLSX.read(bytes, { type: 'array' });
-            const firstSheet = workbook.SheetNames[0];
-            if (!firstSheet) {
-              showToast('El archivo de requerimientos está vacío.', 'error');
-              return;
-            }
-            aoa = XLSX.utils.sheet_to_json(workbook.Sheets[firstSheet], { header: 1, defval: '' });
-          }
-
-          if (!aoa || aoa.length < 2) {
-            showToast('El archivo no contiene registros válidos.', 'error');
-            return;
-          }
-
-          const headersLower = aoa[0].map(h => normalizeSearchText(h));
-          const colRq = findHeaderColumnIndex(headersLower, ['requisicionnumero', 'requisicion numero', 'rq', 'numero rq', 'n° rq', 'nro rq']);
-          const colItem = findHeaderColumnIndex(headersLower, ['item', 'codigo', 'cod', 'codigo material']);
-          const colDesc = findHeaderColumnIndex(headersLower, ['descripcion', 'detalle', 'material']);
-          const colPedida = findHeaderColumnIndex(headersLower, ['cantidadpedida', 'cantidad pedida', 'cant pedida', 'cantidad']);
-          const colRecibida = findHeaderColumnIndex(headersLower, ['cantidadrecibida', 'cantidad recibida', 'cant recibida']);
-
-          if (colRq === -1 || colItem === -1 || colDesc === -1 || colPedida === -1) {
-            showToast('El archivo no tiene las columnas requeridas (RequisicionNumero, Item, Descripcion, CantidadPedida, CantidadRecibida).', 'error');
-            return;
-          }
-
-          // Agrupar por RQ + Código en caso exista más de una secuencia con el mismo código dentro del mismo RQ
-          const groupedMap = new Map();
-
-          for (let i = 1; i < aoa.length; i++) {
-            const row = aoa[i];
-            if (!row) continue;
-
-            const rq = String(row[colRq] ?? '').trim();
-            const codigo = String(row[colItem] ?? '').trim().toUpperCase();
-            const descripcion = String(row[colDesc] ?? '').trim();
-
-            // Solo consideramos ítems que tengan código de artículo (Item) y número de RQ
-            if (!rq || !codigo) continue;
-
-            const pedidaRaw = typeof row[colPedida] === 'number'
-              ? row[colPedida]
-              : parseFloat(String(row[colPedida] ?? '0').replace(',', '.'));
-            const recibidaRaw = colRecibida !== -1
-              ? (typeof row[colRecibida] === 'number'
-                ? row[colRecibida]
-                : parseFloat(String(row[colRecibida] ?? '0').replace(',', '.')))
-              : 0;
-
-            const pedida = isNaN(pedidaRaw) ? 0 : pedidaRaw;
-            const recibida = isNaN(recibidaRaw) ? 0 : recibidaRaw;
-            const pendiente = Math.max(0, Number((pedida - recibida).toFixed(4)));
-
-            if (pendiente <= 0) continue;
-
-            const mapKey = `${normalizeRqKey(rq)}||${codigo}`;
-            if (!groupedMap.has(mapKey)) {
-              groupedMap.set(mapKey, {
-                rq,
-                codigo,
-                descripcion,
-                cantidadPedida: pedida,
-                cantidadRecibida: recibida,
-                cantidadPendiente: pendiente
-              });
-            } else {
-              const existing = groupedMap.get(mapKey);
-              existing.cantidadPedida = Number((existing.cantidadPedida + pedida).toFixed(4));
-              existing.cantidadRecibida = Number((existing.cantidadRecibida + recibida).toFixed(4));
-              existing.cantidadPendiente = Math.max(0, Number((existing.cantidadPedida - existing.cantidadRecibida).toFixed(4)));
-            }
-          }
-
-          requerimientosPendientes = [...groupedMap.values()];
-          requerimientosPendientes.forEach(r => {
-            const k = normalizeRqKey(r.rq);
-            if (k && (Number(r.cantidadPendiente) || 0) > 0) {
-              rqsCompletadosSet.delete(k);
-            }
-          });
-          const nowStr = new Date().toLocaleString('es-PE');
-          requerimientosMeta = { lastUpdated: nowStr };
-          rqCurrentPage = 1;
-
-          saveLocalOnly();
-          updateRqBadgesAndDatalist();
-          renderMaestrosTables();
-
-          const totalUniqueRqs = new Set(requerimientosPendientes.map(r => r.rq)).size;
-          showToast(
-            `Requerimientos actualizados: ${requerimientosPendientes.length.toLocaleString('es-PE')} ítems pendientes en ${totalUniqueRqs.toLocaleString('es-PE')} RQs.`,
-            'success'
-          );
-        } catch (err) {
-          console.error('Error procesando archivo de requerimientos:', err);
-          showToast('No se pudo leer el archivo de requerimientos. Verifica el formato.', 'error');
-        }
-      };
-
-      reader.readAsArrayBuffer(file);
-    }
-
-    function exportRequerimientosPendientesExcel() {
-      if (requerimientosPendientes.length === 0) {
-        showToast('No hay requerimientos pendientes cargados para exportar.', 'warning');
-        return;
-      }
-      const headers = ['RequisicionNumero', 'Item (Codigo)', 'Descripcion', 'CantidadPedida', 'CantidadRecibida', 'CantidadPendiente'];
-      const rowsData = requerimientosPendientes.map(r => [
-        r.rq,
-        r.codigo,
-        r.descripcion,
-        Number(r.cantidadPedida) || 0,
-        Number(r.cantidadRecibida) || 0,
-        Number(r.cantidadPendiente) || 0
-      ]);
-      exportStyledXlsx(`Requerimientos_Pendientes_${getTodayISO()}.xlsx`, headers, rowsData);
-    }
-
-    function confirmClearRequerimientos() {
-      if (requerimientosPendientes.length === 0) {
-        showToast('La tabla de requerimientos pendientes ya está vacía.', 'warning');
-        return;
-      }
-      showConfirmModal(
-        'Limpiar Requerimientos Pendientes',
-        '¿Estás seguro de eliminar todos los requerimientos pendientes cargados?',
-        () => {
-          requerimientosPendientes = [];
-          requerimientosMeta = { lastUpdated: '' };
-          rqCurrentPage = 1;
-          saveLocalOnly();
-          updateRqBadgesAndDatalist();
-          renderMaestrosTables();
-          showToast('Lista de requerimientos pendientes eliminada.', 'success');
-        }
-      );
-    }
-
-    function handleRqMasterSearchInput() {
-      rqCurrentPage = 1;
-      renderMaestrosTables();
-    }
-
-    function clearRqMasterSearch() {
-      const input = document.getElementById('rq-master-search');
-      if (input) input.value = '';
-      rqCurrentPage = 1;
-      renderMaestrosTables();
-    }
-
-    function changeRqPage(delta) {
-      rqCurrentPage = Math.max(1, rqCurrentPage + delta);
-      renderMaestrosTables();
-    }
-
-    function handleSaveArea(e) {
-      e.preventDefault();
-      const editIdx = parseInt(document.getElementById('area-edit-index').value, 10);
-      const idArea = document.getElementById('area-id').value.trim();
-      const nombre = document.getElementById('area-nombre').value.trim();
-      const apellidos = document.getElementById('area-apellidos').value.trim();
-      const cc = document.getElementById('area-cc').value.trim().toUpperCase();
-      const activo = document.getElementById('area-activo').checked;
-
-      if (!idArea || !nombre || !apellidos || !cc) {
-        showToast('Completa ID/AREA, NOMBRE, APELLIDOS y C.C.', 'warning');
-        return;
-      }
-
-      if (editIdx >= 0 && editIdx < maestroAreas.length) {
-        maestroAreas[editIdx] = {
-          ...maestroAreas[editIdx],
-          id: idArea,
-          nombre,
-          apellidos,
-          cc,
-          activo
-        };
-        showToast('Registro de área solicitante actualizado.', 'success');
-      } else {
-        maestroAreas.push({
-          uid: `area-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-          id: idArea,
-          nombre,
-          apellidos,
-          cc,
-          activo
-        });
-        showToast('Nuevo solicitante agregado al Maestro Área Solicitante.', 'success');
-      }
-
-      saveAllToStorage();
-      cancelEditArea();
-      renderMaestrosTables();
-    }
-
-    function startEditArea(idx) {
-      const a = maestroAreas[idx];
-      if (!a) return;
-      document.getElementById('area-edit-index').value = idx;
-      document.getElementById('area-id').value = a.id;
-      document.getElementById('area-nombre').value = a.nombre;
-      document.getElementById('area-apellidos').value = a.apellidos;
-      document.getElementById('area-cc').value = a.cc;
-      document.getElementById('area-activo').checked = a.activo !== false;
-      document.getElementById('area-form-title').textContent = `Editando Solicitante: ${a.nombre} ${a.apellidos}`;
-      document.getElementById('area-cancel-edit').classList.remove('hidden');
-    }
-
-    function cancelEditArea() {
-      document.getElementById('form-maestro-area').reset();
-      document.getElementById('area-edit-index').value = '-1';
-      document.getElementById('area-activo').checked = true;
-      document.getElementById('area-form-title').textContent = 'Agregar / Editar Área Solicitante';
-      document.getElementById('area-cancel-edit').classList.add('hidden');
-    }
-
-    function toggleAreaActivo(idx) {
-      if (!maestroAreas[idx]) return;
-      maestroAreas[idx].activo = maestroAreas[idx].activo === false ? true : false;
-      saveAllToStorage();
-      renderMaestrosTables();
-      showToast('Estado del solicitante actualizado.', 'success');
-    }
-
-    function toggleSelectArea(uid) {
+    function toggleSelectAreaUid(uid) {
       if (selectedAreaUids.has(uid)) {
         selectedAreaUids.delete(uid);
       } else {
         selectedAreaUids.add(uid);
       }
+      syncAreaSelectionUI();
       renderMaestrosTables();
     }
 
     function toggleSelectAllAreas(checked) {
-      if (checked) {
-        maestroAreas.forEach(a => selectedAreaUids.add(a.uid));
-      } else {
-        maestroAreas.forEach(a => selectedAreaUids.delete(a.uid));
-      }
+      maestroAreas.forEach(a => {
+        if (checked) {
+          selectedAreaUids.add(a.uid);
+        } else {
+          selectedAreaUids.delete(a.uid);
+        }
+      });
+      syncAreaSelectionUI();
       renderMaestrosTables();
     }
 
     function clearAllAreaSelections() {
       selectedAreaUids.clear();
+      syncAreaSelectionUI();
       renderMaestrosTables();
     }
 
-    function confirmDeleteSingleArea(uid) {
-      const area = maestroAreas.find(a => a.uid === uid);
-      if (!area) return;
-      showConfirmModal(
-        'Eliminar Registro de Área',
-        `¿Estás seguro de eliminar a ${area.nombre} ${area.apellidos} (${area.id} - ${area.cc})?`,
-        async () => {
-          maestroAreas = maestroAreas.filter(a => a.uid !== uid);
-          selectedAreaUids.delete(uid);
-          saveLocalOnly();
-          await deleteFromSupabase('maestro_areas', 'uid', [uid]);
-          renderMaestrosTables();
-          showToast('Registro de área eliminado.', 'success');
-        }
-      );
+    function syncAreaSelectionUI() {
+      const count = selectedAreaUids.size;
+      const bulkBar = document.getElementById('area-bulk-bar');
+      if (!bulkBar) return;
+
+      if (count > 0) {
+        bulkBar.classList.remove('hidden');
+        document.getElementById('area-selected-count').textContent = formatNumberComma(count);
+        document.getElementById('area-delete-btn-label').textContent =
+          count === 1 ? 'Eliminar Área Seleccionada' : `Eliminar Seleccionados (${formatNumberComma(count)})`;
+      } else {
+        bulkBar.classList.add('hidden');
+      }
     }
 
     function confirmDeleteSelectedAreas() {
-      const uids = [...selectedAreaUids];
-      if (uids.length === 0) return;
+      const uidsToDelete = [...selectedAreaUids];
+      if (uidsToDelete.length === 0) return;
 
-      const label = uids.length === 1
+      const label = uidsToDelete.length === 1
         ? 'el registro de área seleccionado'
-        : `los ${uids.length} registros de área seleccionados`;
+        : `los ${formatNumberComma(uidsToDelete.length)} registros de área seleccionados`;
 
       showConfirmModal(
-        'Eliminar Áreas en Grupo',
+        'Eliminar Áreas Seleccionadas',
         `¿Estás seguro de eliminar ${label}? Esta acción también los eliminará de Supabase.`,
         async () => {
-          maestroAreas = maestroAreas.filter(a => !selectedAreaUids.has(a.uid));
+          const uidSet = new Set(uidsToDelete);
+          maestroAreas = maestroAreas.filter(a => !uidSet.has(a.uid));
           selectedAreaUids.clear();
+
+          const editIdxInput = document.getElementById('area-edit-index');
+          if (editIdxInput && Number(editIdxInput.value) >= 0) {
+            cancelEditArea();
+          }
+
           saveLocalOnly();
-          await deleteFromSupabase('maestro_areas', 'uid', uids);
+          await deleteFromSupabase('maestro_areas', 'uid', uidsToDelete);
+          syncAreaSelectionUI();
           renderMaestrosTables();
-          showToast('Registros de área seleccionados eliminados.', 'success');
+          showToast(`${formatNumberComma(uidsToDelete.length)} registro(s) de área eliminado(s).`, 'success');
         }
       );
     }
 
     function renderMaestrosTables() {
-      const validMatCodes = new Set(maestroMateriales.map(m => m.codigo));
+      const matTbody = document.getElementById('maestro-mat-tbody');
+      const existingCodes = new Set(maestroMateriales.map(m => m.codigo));
       [...selectedMaterialCodes].forEach(c => {
-        if (!validMatCodes.has(c)) selectedMaterialCodes.delete(c);
+        if (!existingCodes.has(c)) selectedMaterialCodes.delete(c);
       });
+      syncMaterialSelectionUI();
 
-      const validAreaUids = new Set(maestroAreas.map(a => a.uid));
-      [...selectedAreaUids].forEach(u => {
-        if (!validAreaUids.has(u)) selectedAreaUids.delete(u);
-      });
-
-      const matBulkBar = document.getElementById('mat-bulk-bar');
-      if (matBulkBar) {
-        if (selectedMaterialCodes.size > 0) {
-          matBulkBar.classList.remove('hidden');
-          document.getElementById('mat-selected-count').textContent = selectedMaterialCodes.size;
-          document.getElementById('mat-delete-btn-label').textContent =
-            selectedMaterialCodes.size === 1 ? 'Eliminar Material' : `Eliminar en Grupo (${selectedMaterialCodes.size})`;
-        } else {
-          matBulkBar.classList.add('hidden');
-        }
-      }
-
-      const matSearchVal = (document.getElementById('mat-search-codigo')?.value || '').trim().toLowerCase();
-      const filteredMateriales = maestroMateriales
-        .map((m, origIdx) => ({ m, origIdx }))
-        .filter(({ m }) => !matSearchVal || String(m.codigo || '').toLowerCase().includes(matSearchVal));
-
-      const pageSizeRaw = document.getElementById('mat-page-size')?.value || '100';
-      const pageSize = pageSizeRaw === 'ALL'
-        ? Math.max(1, filteredMateriales.length)
-        : Math.max(1, parseInt(pageSizeRaw, 10) || 100);
-      const totalPages = Math.max(1, Math.ceil(filteredMateriales.length / pageSize));
+      const filteredMaterials = getFilteredMaterials();
+      const pageSize = getMaterialPageSize();
+      const totalPages = pageSize === Infinity ? 1 : Math.max(1, Math.ceil(filteredMaterials.length / pageSize));
       if (matCurrentPage > totalPages) matCurrentPage = totalPages;
       if (matCurrentPage < 1) matCurrentPage = 1;
 
-      const startIdx = (matCurrentPage - 1) * pageSize;
-      const endIdx = Math.min(startIdx + pageSize, filteredMateriales.length);
-      const paginatedMateriales = filteredMateriales.slice(startIdx, endIdx);
+      const startIdx = pageSize === Infinity ? 0 : (matCurrentPage - 1) * pageSize;
+      const endIdx = pageSize === Infinity ? filteredMaterials.length : Math.min(startIdx + pageSize, filteredMaterials.length);
+      const pageMaterials = filteredMaterials.slice(startIdx, endIdx);
 
-      const matSearchCount = document.getElementById('mat-search-count');
-      if (matSearchCount) {
-        if (filteredMateriales.length === 0) {
-          matSearchCount.textContent = `Mostrando 0 de ${maestroMateriales.length.toLocaleString('es-PE')} material(es)`;
+      const countEl = document.getElementById('mat-search-count');
+      if (countEl) {
+        if (filteredMaterials.length === 0) {
+          countEl.textContent = `Mostrando 0 de ${formatNumberComma(maestroMateriales.length)} materiales`;
         } else {
-          matSearchCount.textContent = `Mostrando ${startIdx + 1}–${endIdx} de ${filteredMateriales.length.toLocaleString('es-PE')} material(es)`;
+          countEl.textContent = `Mostrando ${formatNumberComma(startIdx + 1)}–${formatNumberComma(endIdx)} de ${formatNumberComma(filteredMaterials.length)} (Total: ${formatNumberComma(maestroMateriales.length)})`;
         }
       }
 
-      const pageInfo = document.getElementById('mat-page-info');
+      const pageInfoEl = document.getElementById('mat-page-info');
+      if (pageInfoEl) {
+        pageInfoEl.textContent = `Página ${formatNumberComma(matCurrentPage)} de ${formatNumberComma(totalPages)}`;
+      }
       const prevBtn = document.getElementById('mat-prev-page-btn');
       const nextBtn = document.getElementById('mat-next-page-btn');
-      if (pageInfo) {
-        pageInfo.textContent = `Página ${matCurrentPage} de ${totalPages} (${filteredMateriales.length.toLocaleString('es-PE')} registros)`;
-      }
-      if (prevBtn) prevBtn.disabled = matCurrentPage <= 1 || filteredMateriales.length === 0;
-      if (nextBtn) nextBtn.disabled = matCurrentPage >= totalPages || filteredMateriales.length === 0;
+      if (prevBtn) prevBtn.disabled = matCurrentPage <= 1 || filteredMaterials.length === 0;
+      if (nextBtn) nextBtn.disabled = matCurrentPage >= totalPages || filteredMaterials.length === 0;
 
       const matSelectAll = document.getElementById('mat-select-all');
       if (matSelectAll) {
-        matSelectAll.checked = paginatedMateriales.length > 0 && paginatedMateriales.every(({ m }) => selectedMaterialCodes.has(m.codigo));
+        matSelectAll.checked = pageMaterials.length > 0 && pageMaterials.every(({ mat }) => selectedMaterialCodes.has(mat.codigo));
       }
 
-      const matTbody = document.getElementById('maestro-mat-tbody');
-      if (paginatedMateriales.length === 0) {
-        matTbody.innerHTML = matSearchVal
-          ? '<tr><td colspan="7" class="py-6 text-center text-gray-400">No se encontraron materiales con ese código.</td></tr>'
-          : '<tr><td colspan="7" class="py-6 text-center text-gray-400">No hay materiales registrados.</td></tr>';
+      if (pageMaterials.length === 0) {
+        matTbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-gray-400 text-sm">No se encontraron materiales con ese código.</td></tr>';
       } else {
-        matTbody.innerHTML = paginatedMateriales.map(({ m, origIdx: idx }) => {
-          const isSel = selectedMaterialCodes.has(m.codigo);
+        matTbody.innerHTML = pageMaterials.map(({ mat, idx }) => {
+          const isChecked = selectedMaterialCodes.has(mat.codigo);
           return `
-            <tr class="${isSel ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
+            <tr class="${isChecked ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
               <td class="py-3 px-4 text-center">
-                <input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleSelectMaterial('${m.codigo.replace(/'/g, "\\'")}')" aria-label="Seleccionar material ${m.codigo}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
+                <input
+                  type="checkbox"
+                  ${isChecked ? 'checked' : ''}
+                  onchange="toggleSelectMaterialCode('${mat.codigo.replace(/'/g, "\\'")}')"
+                  aria-label="Seleccionar material ${mat.codigo}"
+                  class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer"
+                />
               </td>
-              <td class="py-3 px-4 font-mono text-xs font-bold text-slateOps">${m.codigo}</td>
-              <td class="py-3 px-4 font-medium text-gray-800">${m.descripcion}</td>
-              <td class="py-3 px-4 text-xs font-semibold text-gray-600">${m.unidad}</td>
-              <td class="py-3 px-4 text-right font-bold text-gray-800">${m.stock}</td>
+              <td class="py-3 px-4 font-mono text-xs font-bold text-slateOps">${mat.codigo}</td>
+              <td class="py-3 px-4 font-medium text-gray-800">${mat.descripcion}</td>
+              <td class="py-3 px-4 text-xs font-semibold text-gray-600">${mat.unidad}</td>
+              <td class="py-3 px-4 text-right font-semibold text-gray-800">${formatNumberComma(mat.stock, 2)}</td>
               <td class="py-3 px-4 text-center">
-                <button type="button" onclick="toggleMaterialActivo(${idx})" class="px-2.5 py-1 rounded-full text-xs font-semibold ${m.activo ? 'bg-indLime/25 text-green-800' : 'bg-gray-200 text-gray-600'}">
-                  ${m.activo ? 'Activo' : 'Inactivo'}
-                </button>
+                ${mat.activo
+                  ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indLime/25 text-green-800">Activo</span>'
+                  : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-200 text-gray-600">Inactivo</span>'}
               </td>
               <td class="py-3 px-4 text-center whitespace-nowrap space-x-2">
-                <button type="button" onclick="startEditMaterial(${idx})" class="text-xs font-semibold text-slateOps hover:underline">Editar</button>
-                <button type="button" onclick="confirmDeleteSingleMaterial('${m.codigo.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-red-600 hover:underline">Eliminar</button>
+                <button onclick="editMaterial(${idx})" class="text-xs font-semibold text-slateOps hover:underline">Editar</button>
+                <button onclick="deleteMaterial(${idx})" class="text-xs font-semibold text-red-600 hover:underline">Eliminar</button>
               </td>
             </tr>
           `;
         }).join('');
       }
 
-      const areaBulkBar = document.getElementById('area-bulk-bar');
-      if (areaBulkBar) {
-        if (selectedAreaUids.size > 0) {
-          areaBulkBar.classList.remove('hidden');
-          document.getElementById('area-selected-count').textContent = selectedAreaUids.size;
-          document.getElementById('area-delete-btn-label').textContent =
-            selectedAreaUids.size === 1 ? 'Eliminar Registro' : `Eliminar en Grupo (${selectedAreaUids.size})`;
-        } else {
-          areaBulkBar.classList.add('hidden');
-        }
-      }
+      const areaTbody = document.getElementById('maestro-area-tbody');
+      const existingUids = new Set(maestroAreas.map(a => a.uid));
+      [...selectedAreaUids].forEach(u => {
+        if (!existingUids.has(u)) selectedAreaUids.delete(u);
+      });
+      syncAreaSelectionUI();
 
       const areaSelectAll = document.getElementById('area-select-all');
       if (areaSelectAll) {
         areaSelectAll.checked = maestroAreas.length > 0 && maestroAreas.every(a => selectedAreaUids.has(a.uid));
       }
 
-      const areaTbody = document.getElementById('maestro-area-tbody');
       if (maestroAreas.length === 0) {
-        areaTbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-gray-400">No hay registros en Maestro Área Solicitante.</td></tr>';
+        areaTbody.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-gray-400 text-sm">No hay áreas registradas.</td></tr>';
       } else {
         areaTbody.innerHTML = maestroAreas.map((a, idx) => {
+          const isChecked = selectedAreaUids.has(a.uid);
           const isActive = a.activo !== false;
-          const isSel = selectedAreaUids.has(a.uid);
           return `
-            <tr class="${isSel ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
+            <tr class="${isChecked ? 'bg-indYellow/20 ring-1 ring-inset ring-indYellow' : 'hover:bg-gray-50'} transition">
               <td class="py-3 px-4 text-center">
-                <input type="checkbox" ${isSel ? 'checked' : ''} onchange="toggleSelectArea('${a.uid.replace(/'/g, "\\'")}')" aria-label="Seleccionar ${a.nombre} ${a.apellidos}" class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer" />
+                <input
+                  type="checkbox"
+                  ${isChecked ? 'checked' : ''}
+                  onchange="toggleSelectAreaUid('${a.uid.replace(/'/g, "\\'")}')"
+                  aria-label="Seleccionar área ${a.id} - ${a.nombre}"
+                  class="w-4 h-4 rounded border-gray-300 text-slateOps focus:ring-slateOps cursor-pointer"
+                />
               </td>
-              <td class="py-3 px-4 whitespace-nowrap">
-                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${a.id === 'Facilidades' ? 'bg-slateOps/10 text-slateOps' : 'bg-indYellow/30 text-amber-950'}">
-                  ${a.id}
-                </span>
-              </td>
-              <td class="py-3 px-4 font-semibold text-gray-800">${a.nombre}</td>
+              <td class="py-3 px-4 font-bold text-slateOps">${a.id}</td>
+              <td class="py-3 px-4 font-medium text-gray-800">${a.nombre}</td>
               <td class="py-3 px-4 font-medium text-gray-800">${a.apellidos}</td>
-              <td class="py-3 px-4 font-mono text-xs font-bold text-slateOps">${a.cc}</td>
+              <td class="py-3 px-4 font-mono text-xs font-semibold text-gray-700">${a.cc}</td>
               <td class="py-3 px-4 text-center">
-                <button type="button" onclick="toggleAreaActivo(${idx})" class="px-2.5 py-1 rounded-full text-xs font-semibold ${isActive ? 'bg-indLime/25 text-green-800' : 'bg-gray-200 text-gray-600'}">
-                  ${isActive ? 'Activo' : 'Inactivo'}
-                </button>
+                ${isActive
+                  ? '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indLime/25 text-green-800">Activo</span>'
+                  : '<span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-gray-200 text-gray-600">Inactivo</span>'}
               </td>
               <td class="py-3 px-4 text-center whitespace-nowrap space-x-2">
-                <button type="button" onclick="startEditArea(${idx})" class="text-xs font-semibold text-slateOps hover:underline">Editar</button>
-                <button type="button" onclick="confirmDeleteSingleArea('${a.uid.replace(/'/g, "\\'")}')" class="text-xs font-semibold text-red-600 hover:underline">Eliminar</button>
+                <button onclick="editArea(${idx})" class="text-xs font-semibold text-slateOps hover:underline">Editar</button>
+                <button onclick="deleteArea(${idx})" class="text-xs font-semibold text-red-600 hover:underline">Eliminar</button>
               </td>
             </tr>
           `;
@@ -5107,104 +5289,195 @@
       renderRequerimientosMasterTable();
     }
 
-    function renderRequerimientosMasterTable() {
-      const tbody = document.getElementById('maestro-rq-tbody');
-      if (!tbody) return;
+    function handleSaveMaterial(e) {
+      e.preventDefault();
+      const editIdx = parseInt(document.getElementById('mat-edit-index').value, 10);
+      const codigo = document.getElementById('mat-codigo').value.trim().toUpperCase();
+      const descripcion = document.getElementById('mat-descripcion').value.trim();
+      const unidad = document.getElementById('mat-unidad').value;
+      const stock = parseFloat(document.getElementById('mat-stock').value) || 0;
+      const activo = document.getElementById('mat-activo').checked;
 
-      const totalRqs = new Set(requerimientosPendientes.map(r => r.rq)).size;
-      const totalItems = requerimientosPendientes.length;
-      const totalPendienteQty = requerimientosPendientes.reduce((acc, r) => acc + (Number(r.cantidadPendiente) || 0), 0);
+      if (!codigo || !descripcion) return;
 
-      const kpiRqs = document.getElementById('rq-master-kpi-rqs');
-      const kpiItems = document.getElementById('rq-master-kpi-items');
-      const kpiQty = document.getElementById('rq-master-kpi-qty');
-      if (kpiRqs) kpiRqs.textContent = totalRqs.toLocaleString('es-PE');
-      if (kpiItems) kpiItems.textContent = totalItems.toLocaleString('es-PE');
-      if (kpiQty) kpiQty.textContent = formatNumberPE(totalPendienteQty);
-
-      const searchQ = normalizeSearchText(document.getElementById('rq-master-search')?.value || '');
-      const filtered = requerimientosPendientes.filter(r => {
-        if (!searchQ) return true;
-        return normalizeSearchText(r.rq).includes(searchQ) ||
-          normalizeSearchText(r.codigo).includes(searchQ) ||
-          normalizeSearchText(r.descripcion).includes(searchQ);
-      });
-
-      const pageSize = 100;
-      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
-      if (rqCurrentPage > totalPages) rqCurrentPage = totalPages;
-      if (rqCurrentPage < 1) rqCurrentPage = 1;
-
-      const startIdx = (rqCurrentPage - 1) * pageSize;
-      const endIdx = Math.min(startIdx + pageSize, filtered.length);
-      const pageRows = filtered.slice(startIdx, endIdx);
-
-      const countEl = document.getElementById('rq-master-count');
-      if (countEl) {
-        countEl.textContent = filtered.length === 0
-          ? `Mostrando 0 de ${totalItems.toLocaleString('es-PE')} registros`
-          : `Mostrando ${startIdx + 1}–${endIdx} de ${filtered.length.toLocaleString('es-PE')} registros`;
-      }
-
-      const pageInfo = document.getElementById('rq-page-info');
-      const prevBtn = document.getElementById('rq-prev-page-btn');
-      const nextBtn = document.getElementById('rq-next-page-btn');
-      if (pageInfo) pageInfo.textContent = `Página ${rqCurrentPage} de ${totalPages} (${filtered.length.toLocaleString('es-PE')} registros)`;
-      if (prevBtn) prevBtn.disabled = rqCurrentPage <= 1 || filtered.length === 0;
-      if (nextBtn) nextBtn.disabled = rqCurrentPage >= totalPages || filtered.length === 0;
-
-      if (pageRows.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400">No hay requerimientos pendientes cargados o que coincidan con la búsqueda.</td></tr>';
+      const duplicateIdx = maestroMateriales.findIndex(m => m.codigo.toUpperCase() === codigo);
+      if (duplicateIdx >= 0 && duplicateIdx !== editIdx) {
+        showToast(`Ya existe un material con el código "${codigo}".`, 'warning');
         return;
       }
 
-      tbody.innerHTML = pageRows.map(r => `
-        <tr class="hover:bg-gray-50 transition">
-          <td class="py-2.5 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${r.rq}</td>
-          <td class="py-2.5 px-4 whitespace-nowrap font-mono text-xs font-semibold text-gray-700">${r.codigo}</td>
-          <td class="py-2.5 px-4 text-gray-700">${r.descripcion}</td>
-          <td class="py-2.5 px-4 whitespace-nowrap text-right text-gray-600">${formatNumberPE(r.cantidadPedida)}</td>
-          <td class="py-2.5 px-4 whitespace-nowrap text-right text-gray-500">${formatNumberPE(r.cantidadRecibida)}</td>
-          <td class="py-2.5 px-4 whitespace-nowrap text-right font-extrabold text-green-800 bg-[#EEF8DC]/50">${formatNumberPE(r.cantidadPendiente)}</td>
-        </tr>
-      `).join('');
+      const newObj = { codigo, descripcion, unidad, stock, activo };
+      if (editIdx >= 0 && maestroMateriales[editIdx]) {
+        maestroMateriales[editIdx] = newObj;
+        showToast(`Material ${codigo} actualizado y sincronizado.`, 'success');
+      } else {
+        maestroMateriales.push(newObj);
+        showToast(`Material ${codigo} agregado y sincronizado.`, 'success');
+      }
+
+      saveAllToStorage();
+      cancelEditMaterial();
+      renderMaestrosTables();
+    }
+
+    function editMaterial(idx) {
+      const mat = maestroMateriales[idx];
+      if (!mat) return;
+      document.getElementById('mat-edit-index').value = idx;
+      document.getElementById('mat-codigo').value = mat.codigo;
+      document.getElementById('mat-descripcion').value = mat.descripcion;
+      document.getElementById('mat-unidad').value = mat.unidad;
+      document.getElementById('mat-stock').value = mat.stock;
+      document.getElementById('mat-activo').checked = mat.activo;
+      document.getElementById('mat-form-title').textContent = `Editando Material: ${mat.codigo}`;
+      document.getElementById('mat-cancel-edit').classList.remove('hidden');
+    }
+
+    function cancelEditMaterial() {
+      document.getElementById('mat-edit-index').value = '-1';
+      document.getElementById('form-maestro-material').reset();
+      document.getElementById('mat-activo').checked = true;
+      document.getElementById('mat-form-title').textContent = 'Agregar / Editar Material';
+      document.getElementById('mat-cancel-edit').classList.add('hidden');
+    }
+
+    function deleteMaterial(idx) {
+      const mat = maestroMateriales[idx];
+      if (!mat) return;
+      showConfirmModal(
+        'Eliminar Material',
+        `¿Eliminar el material "${mat.codigo} - ${mat.descripcion}" del maestro?`,
+        async () => {
+          const codeToDelete = mat.codigo;
+          selectedMaterialCodes.delete(codeToDelete);
+          maestroMateriales.splice(idx, 1);
+          saveLocalOnly();
+          await deleteFromSupabase('maestro_materiales', 'codigo', [codeToDelete]);
+          syncMaterialSelectionUI();
+          renderMaestrosTables();
+          showToast('Material eliminado.', 'success');
+        }
+      );
+    }
+
+    function handleSaveArea(e) {
+      e.preventDefault();
+      const editIdx = parseInt(document.getElementById('area-edit-index').value, 10);
+      const idVal = document.getElementById('area-id').value.trim();
+      const nombre = document.getElementById('area-nombre').value.trim();
+      const apellidos = document.getElementById('area-apellidos').value.trim();
+      const cc = document.getElementById('area-cc').value.trim().toUpperCase();
+      const activo = document.getElementById('area-activo').checked;
+
+      if (!idVal || !nombre || !apellidos || !cc) return;
+
+      const existingUid = (editIdx >= 0 && maestroAreas[editIdx]?.uid)
+        ? maestroAreas[editIdx].uid
+        : `area-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+
+      const record = { uid: existingUid, id: idVal, nombre, apellidos, cc, activo };
+
+      if (editIdx >= 0 && maestroAreas[editIdx]) {
+        maestroAreas[editIdx] = record;
+        showToast('Registro de área actualizado y sincronizado.', 'success');
+      } else {
+        maestroAreas.push(record);
+        showToast('Registro de área agregado y sincronizado.', 'success');
+      }
+
+      saveAllToStorage();
+      cancelEditArea();
+      renderMaestrosTables();
+    }
+
+    function editArea(idx) {
+      const area = maestroAreas[idx];
+      if (!area) return;
+      document.getElementById('area-edit-index').value = idx;
+      document.getElementById('area-id').value = area.id;
+      document.getElementById('area-nombre').value = area.nombre;
+      document.getElementById('area-apellidos').value = area.apellidos;
+      document.getElementById('area-cc').value = area.cc;
+      document.getElementById('area-activo').checked = area.activo !== false;
+      document.getElementById('area-form-title').textContent = `Editando Registro: ${area.id} - ${area.nombre}`;
+      document.getElementById('area-cancel-edit').classList.remove('hidden');
+    }
+
+    function cancelEditArea() {
+      document.getElementById('area-edit-index').value = '-1';
+      document.getElementById('form-maestro-area').reset();
+      document.getElementById('area-activo').checked = true;
+      document.getElementById('area-form-title').textContent = 'Agregar / Editar Área Solicitante';
+      document.getElementById('area-cancel-edit').classList.add('hidden');
+    }
+
+    function deleteArea(idx) {
+      const area = maestroAreas[idx];
+      if (!area) return;
+      showConfirmModal(
+        'Eliminar Registro de Área',
+        `¿Eliminar a "${area.nombre} ${area.apellidos}" (${area.id} - ${area.cc})?`,
+        async () => {
+          const uidToDelete = area.uid;
+          selectedAreaUids.delete(uidToDelete);
+          maestroAreas.splice(idx, 1);
+          saveLocalOnly();
+          if (uidToDelete) {
+            await deleteFromSupabase('maestro_areas', 'uid', [uidToDelete]);
+          }
+          syncAreaSelectionUI();
+          renderMaestrosTables();
+          showToast('Registro de área eliminado.', 'success');
+        }
+      );
     }
 
     function confirmResetDemoData() {
       showConfirmModal(
         'Restaurar Datos de Ejemplo',
-        '¿Deseas reemplazar las tablas actuales con los datos iniciales de demostración y subirlos a Supabase?',
+        'Esto restaurará los materiales, áreas y despachos iniciales de ejemplo en este navegador. ¿Continuar?',
         () => {
           maestroMateriales = JSON.parse(JSON.stringify(DEFAULT_MATERIALES));
           maestroAreas = JSON.parse(JSON.stringify(DEFAULT_AREAS));
           despachos = JSON.parse(JSON.stringify(DEFAULT_DESPACHOS));
+          stockMetros = [];
+          requerimientosPendientes = [];
+          requerimientosMeta = { lastUpdated: '' };
+          rqsCompletadosSet.clear();
+          activeRqDraftItems = [];
+          activeRqMatchedNumber = '';
+          renderRqPendingPanel();
           selectedConsultaIds.clear();
           selectedMaterialCodes.clear();
           selectedAreaUids.clear();
           matCurrentPage = 1;
+          rqCurrentPage = 1;
           saveAllToStorage();
-          renderMaestrosTables();
-          showToast('Datos de demostración restaurados correctamente.', 'success');
+          updateRqBadgesAndDatalist();
+          switchView(activeViewName);
+          showToast('Datos de ejemplo restaurados.', 'success');
         }
       );
     }
 
     // =========================================================================
-    // 9. INICIALIZACIÓN AL CARGAR LA PÁGINA
+    // 9. INICIALIZACIÓN DE LA APLICACIÓN
     // =========================================================================
-    document.addEventListener('DOMContentLoaded', () => {
-      loadDataFromStorage();
-
+    document.addEventListener('DOMContentLoaded', async () => {
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      const closeBtn = document.getElementById('close-sidebar-btn');
       const sidebar = document.getElementById('sidebar');
-      document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+
+      mobileBtn?.addEventListener('click', () => {
         sidebar.classList.remove('-translate-x-full');
       });
-      document.getElementById('close-sidebar-btn')?.addEventListener('click', () => {
+      closeBtn?.addEventListener('click', () => {
         sidebar.classList.add('-translate-x-full');
       });
 
+      loadDataFromStorage();
       switchView('dashboard');
-      loadDataFromSupabase(false);
+      await loadDataFromSupabase(false);
     });
   </script>
 </body>
