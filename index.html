@@ -1640,6 +1640,16 @@
       return Number(d.despachoId || d.id);
     }
 
+    // Reasigna la Serie de forma estrictamente consecutiva (SD-000001, SD-000002, ...) según el orden de creación
+    // de cada registro (despachoId ascendente). Todas las líneas de un mismo registro comparten la misma Serie.
+    function renumberSeries() {
+      const gids = [...new Set(despachos.map(d => getDespachoGroupId(d)))].sort((a, b) => a - b);
+      const serieByGid = new Map(gids.map((gid, idx) => [gid, formatSerie(idx + 1)]));
+      despachos.forEach(d => {
+        d.serie = serieByGid.get(getDespachoGroupId(d));
+      });
+    }
+
     function normalizeRqKey(rqStr) {
       const raw = String(rqStr || '').trim().toUpperCase();
       if (!raw) return '';
@@ -1928,11 +1938,11 @@
         despachos = storedDesp ? JSON.parse(storedDesp) : JSON.parse(JSON.stringify(DEFAULT_DESPACHOS));
         despachos.forEach(d => {
           if (!d.despachoId) d.despachoId = d.id;
-          d.serie = d.serie || formatSerie(d.despachoId);
           d.responsable = normalizeResponsableValue(d.responsable);
           const fallbackEstado = d.estado === 'Completado' ? 'Regularizado' : 'Pendiente';
           d.estadoActa = normalizeEstadoActaValue(d.notaSalida, d.estadoActa || fallbackEstado);
         });
+        renumberSeries();
 
         const storedPerf = localStorage.getItem(STORAGE_KEYS.STOCK_PERFORACION);
         stockPerforacion = storedPerf ? JSON.parse(storedPerf) : JSON.parse(JSON.stringify(DEFAULT_STOCK_PERFORACION));
@@ -1965,6 +1975,7 @@
     }
 
     function saveLocalOnly() {
+      renumberSeries();
       try {
         localStorage.setItem(STORAGE_KEYS.MATERIALES, JSON.stringify(maestroMateriales));
         localStorage.setItem(STORAGE_KEYS.AREAS, JSON.stringify(maestroAreas));
@@ -3243,7 +3254,8 @@
       }
 
       let nextId = despachos.length > 0 ? Math.max(...despachos.map(d => Number(d.id))) + 1 : 1;
-      const batchDespachoId = nextId;
+      // El registro (Serie) usa su propio contador, independiente del id de cada ítem, para que la serie sea consecutiva
+      const batchDespachoId = despachos.length > 0 ? Math.max(...despachos.map(d => getDespachoGroupId(d))) + 1 : 1;
 
       itemsToSave.forEach(item => {
         despachos.unshift({
@@ -3272,7 +3284,8 @@
       descontarSaldoRequerimientos(rq, itemsToSave);
 
       saveAllToStorage();
-      showToast(`Serie ${formatSerie(batchDespachoId)}: se registraron ${itemsToSave.length} ítem(s) de despacho y se sincronizaron con Supabase.`, 'success');
+      const serieAsignada = despachos.find(d => getDespachoGroupId(d) === batchDespachoId)?.serie || formatSerie(batchDespachoId);
+      showToast(`Serie ${serieAsignada}: se registraron ${itemsToSave.length} ítem(s) de despacho y se sincronizaron con Supabase.`, 'success');
       resetRegistroForm();
     }
 
@@ -3599,6 +3612,7 @@
             await deleteFromSupabase('despachos', 'id', [parentId]);
           }
 
+          await syncAllTablesToSupabase(false);
           syncConsultaSelectionUI();
           renderConsultaView();
           showToast('Registro eliminado correctamente.', 'success');
@@ -3636,6 +3650,7 @@
             await deleteFromSupabase('despachos', 'id', orphanParentIds);
           }
 
+          await syncAllTablesToSupabase(false);
           syncConsultaSelectionUI();
           renderConsultaView();
           showToast('Los registros seleccionados fueron eliminados.', 'success');
