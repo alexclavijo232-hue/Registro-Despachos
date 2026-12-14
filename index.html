@@ -85,12 +85,12 @@
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
 
   <!-- Modal: Registrar stock (Factores) -->
-  <div id="stockm-reg-modal" class="fixed inset-0 bg-black/50 z-50 hidden overflow-y-auto overflow-x-hidden" onclick="if(event.target===this || event.target.dataset.modalWrap) closeStockmRegModal()">
+  <div id="stockm-reg-modal" class="fixed inset-0 bg-black/50 z-[60] hidden overflow-y-auto overflow-x-hidden" onclick="if(event.target===this || event.target.dataset.modalWrap) closeStockmRegModal()">
     <div data-modal-wrap="1" class="min-h-full w-full flex p-3 sm:p-6">
       <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg m-auto flex flex-col border border-gray-200 overflow-hidden" onclick="event.stopPropagation()">
         <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-gray-200">
           <div>
-            <h3 class="text-base font-bold text-gray-800">Registrar stock — <span id="sm-reg-code" class="font-mono text-slateOps"></span></h3>
+            <h3 class="text-base font-bold text-gray-800"><span id="sm-reg-title">Registrar stock</span> — <span id="sm-reg-code" class="font-mono text-slateOps"></span></h3>
             <p id="sm-reg-desc" class="text-xs text-gray-500 mt-0.5"></p>
           </div>
           <button type="button" onclick="closeStockmRegModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">Cerrar</button>
@@ -120,7 +120,7 @@
           </div>
           <div class="flex justify-end gap-2">
             <button type="button" onclick="closeStockmRegModal()" class="px-4 py-2 rounded-xl bg-gray-100 text-gray-700 text-sm font-semibold hover:bg-gray-200 transition">Cancelar</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-indLime text-slateDark font-bold text-sm hover:brightness-95 transition">Guardar registro</button>
+            <button type="submit" id="sm-reg-submit" class="px-5 py-2 rounded-xl bg-indLime text-slateDark font-bold text-sm hover:brightness-95 transition">Guardar registro</button>
           </div>
         </form>
       </div>
@@ -147,12 +147,28 @@
                 <th class="py-3 px-4 font-semibold text-right">Stock sistema (MT)</th>
                 <th class="py-3 px-4 font-semibold text-right">Factor</th>
                 <th class="py-3 px-4 font-semibold">Nota</th>
-                <th class="py-3 px-4 font-semibold text-center">Quitar</th>
+                <th class="py-3 px-4 font-semibold text-center">Acciones</th>
               </tr>
             </thead>
             <tbody id="sm-det-tbody" class="divide-y divide-gray-100 text-sm"></tbody>
           </table>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Notas de un código (Factores) -->
+  <div id="stockm-notes-modal" class="fixed inset-0 bg-black/50 z-50 hidden overflow-y-auto overflow-x-hidden" onclick="if(event.target===this || event.target.dataset.modalWrap) closeStockmNotesModal()">
+    <div data-modal-wrap="1" class="min-h-full w-full flex p-3 sm:p-6">
+      <div class="bg-white rounded-2xl shadow-xl w-full max-w-lg m-auto flex flex-col border border-gray-200 overflow-hidden" onclick="event.stopPropagation()">
+        <div class="flex items-start justify-between gap-4 px-5 py-4 border-b border-gray-200">
+          <div>
+            <h3 class="text-base font-bold text-gray-800">Notas — <span id="sm-notes-code" class="font-mono text-slateOps"></span></h3>
+            <p id="sm-notes-desc" class="text-xs text-gray-500 mt-0.5"></p>
+          </div>
+          <button type="button" onclick="closeStockmNotesModal()" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 text-gray-700 hover:bg-gray-200 transition">Cerrar</button>
+        </div>
+        <div id="sm-notes-list" class="p-5 space-y-3 max-h-[70vh] overflow-y-auto"></div>
       </div>
     </div>
   </div>
@@ -4012,6 +4028,7 @@
     let activeStockmSuggestions = [];
     let activeStockmSuggestionIndex = -1;
     let activeStockmRegCode = null;
+    let activeStockmEditId = null;
     let activeStockmDetCode = null;
 
     function escapeAttr(value) {
@@ -4019,7 +4036,7 @@
     }
 
     function formatFactor(val) {
-      return formatNumberComma(Number(val), 4);
+      return formatNumberComma(Number(val), 3);
     }
 
     function parseStockmInput(raw) {
@@ -4040,7 +4057,8 @@
     // Factor automático de un registro (o del último registro de un código)
     function computeStockmFactor(reg) {
       if (!reg || reg.stockFisico == null || reg.stockSistema == null || !(reg.stockFisico > 0)) return null;
-      return reg.stockSistema / reg.stockFisico;
+      // El factor solo admite 3 decimales
+      return Math.round((reg.stockSistema / reg.stockFisico) * 1000) / 1000;
     }
 
     // Registros ordenados del más antiguo al más reciente (empata por orden de ingreso)
@@ -4107,16 +4125,28 @@
     }
 
     // ---- Modal: Registrar stock ----
-    function openStockmRegModal(code) {
+    function setStockmInputValue(id, num) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.value = num == null ? '' : String(num);
+      if (el.value) formatThousandsInput(el);
+    }
+
+    function openStockmRegModal(code, regId = null) {
       const entry = stockMetros.find(item => item.codigo === code);
       if (!entry) return;
+      const reg = regId ? (entry.registros || []).find(r => r.id === regId) : null;
+      if (regId && !reg) return;
       activeStockmRegCode = code;
+      activeStockmEditId = reg ? reg.id : null;
+      document.getElementById('sm-reg-title').textContent = reg ? 'Editar registro' : 'Registrar stock';
+      document.getElementById('sm-reg-submit').textContent = reg ? 'Guardar cambios' : 'Guardar registro';
       document.getElementById('sm-reg-code').textContent = code;
       document.getElementById('sm-reg-desc').textContent = getStockmDescripcion(code);
-      document.getElementById('sm-reg-fecha').value = getTodayISO();
-      document.getElementById('sm-reg-fisico').value = '';
-      document.getElementById('sm-reg-sistema').value = '';
-      document.getElementById('sm-reg-nota').value = '';
+      document.getElementById('sm-reg-fecha').value = reg ? reg.fecha : getTodayISO();
+      setStockmInputValue('sm-reg-fisico', reg ? reg.stockFisico : null);
+      setStockmInputValue('sm-reg-sistema', reg ? reg.stockSistema : null);
+      document.getElementById('sm-reg-nota').value = reg ? (reg.nota || '') : '';
       updateStockmRegPreview();
       const modal = document.getElementById('stockm-reg-modal');
       modal.classList.remove('hidden');
@@ -4126,6 +4156,7 @@
 
     function closeStockmRegModal() {
       activeStockmRegCode = null;
+      activeStockmEditId = null;
       const modal = document.getElementById('stockm-reg-modal');
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -4152,19 +4183,29 @@
       if (!fecha) { showToast('Selecciona la fecha del registro.', 'warning'); return; }
       if (fisico == null || sistema == null) { showToast('Digita el Stock físico y el Stock sistema (MT).', 'warning'); return; }
       if (!Array.isArray(entry.registros)) entry.registros = [];
-      entry.registros.push({
-        id: `r-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-        fecha,
-        stockFisico: fisico,
-        stockSistema: sistema,
-        nota
-      });
+      const editId = activeStockmEditId;
+      const existing = editId ? entry.registros.find(r => r.id === editId) : null;
+      if (existing) {
+        // Edición: la nota queda guardada junto con la fecha del registro
+        existing.fecha = fecha;
+        existing.stockFisico = fisico;
+        existing.stockSistema = sistema;
+        existing.nota = nota;
+      } else {
+        entry.registros.push({
+          id: `r-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          fecha,
+          stockFisico: fisico,
+          stockSistema: sistema,
+          nota
+        });
+      }
       saveLocalOnly();
       const code = entry.codigo;
       closeStockmRegModal();
       renderStockmFactores();
       if (activeStockmDetCode === code) renderStockmDetList();
-      showToast(`Registro guardado para ${code}.`, 'success');
+      showToast(existing ? `Registro actualizado para ${code}.` : `Registro guardado para ${code}.`, 'success');
     }
 
     // ---- Modal: Detalles (historial de registros) ----
@@ -4206,9 +4247,14 @@
             <td class="py-3 px-4 whitespace-nowrap text-right font-extrabold text-slateOps">${f == null ? '-' : formatFactor(f)}</td>
             <td class="py-3 px-4 text-gray-700 break-words">${r.nota ? escapeAttr(r.nota) : '<span class="text-gray-400">-</span>'}</td>
             <td class="py-3 px-4 whitespace-nowrap text-center">
-              <button type="button" data-reg-id="${escapeAttr(r.id)}" onclick="confirmDeleteStockmRegistro(this.dataset.regId)" title="Quitar registro" aria-label="Quitar registro" class="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-              </button>
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-reg-id="${escapeAttr(r.id)}" onclick="openStockmRegModal(activeStockmDetCode, this.dataset.regId)" title="Editar registro" aria-label="Editar registro" class="p-1.5 rounded-lg bg-[#EEF8DC] text-green-800 hover:bg-indLime/40 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                </button>
+                <button type="button" data-reg-id="${escapeAttr(r.id)}" onclick="confirmDeleteStockmRegistro(this.dataset.regId)" title="Eliminar registro" aria-label="Eliminar registro" class="p-1.5 rounded-lg bg-red-50 text-red-700 hover:bg-red-100 transition">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                </button>
+              </div>
             </td>
           </tr>`;
       }).join('');
@@ -4218,8 +4264,8 @@
       const code = activeStockmDetCode;
       if (!code) return;
       showConfirmModal(
-        'Quitar registro',
-        'Se quitará este registro del historial. Si era el último, el factor y el Control de movimientos pasarán a usar el registro anterior. ¿Continuar?',
+        'Eliminar registro',
+        'Se eliminará este registro del historial. Si era el último, el factor y el Control de movimientos pasarán a usar el registro anterior. ¿Continuar?',
         () => {
           const entry = stockMetros.find(item => item.codigo === code);
           if (!entry) return;
@@ -4227,7 +4273,8 @@
           saveLocalOnly();
           renderStockmDetList();
           renderStockmFactores();
-          showToast('Registro quitado.', 'success');
+          if (document.getElementById('stockm-notes-modal') && !document.getElementById('stockm-notes-modal').classList.contains('hidden')) renderStockmNotesList();
+          showToast('Registro eliminado.', 'success');
         }
       );
     }
@@ -4347,6 +4394,54 @@
       );
     }
 
+    // ---- Notas: cada nota se guarda junto con la fecha de su registro ----
+    let activeStockmNotesCode = null;
+
+    function getStockmNotas(entry) {
+      return getStockmRegistrosOrdenados(entry)
+        .filter(r => r.nota && String(r.nota).trim() !== '')
+        .map(r => ({ fecha: r.fecha, nota: String(r.nota).trim() }))
+        .reverse();
+    }
+
+    function openStockmNotesModal(code) {
+      const entry = stockMetros.find(item => item.codigo === code);
+      if (!entry) return;
+      activeStockmNotesCode = code;
+      document.getElementById('sm-notes-code').textContent = code;
+      document.getElementById('sm-notes-desc').textContent = getStockmDescripcion(code);
+      renderStockmNotesList();
+      const modal = document.getElementById('stockm-notes-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeStockmNotesModal() {
+      activeStockmNotesCode = null;
+      const modal = document.getElementById('stockm-notes-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderStockmNotesList() {
+      const box = document.getElementById('sm-notes-list');
+      if (!box || !activeStockmNotesCode) return;
+      const entry = stockMetros.find(item => item.codigo === activeStockmNotesCode);
+      const notas = entry ? getStockmNotas(entry) : [];
+      if (notas.length === 0) {
+        box.innerHTML = '<p class="py-6 text-center text-gray-400 text-sm">Este código no tiene notas.</p>';
+        return;
+      }
+      box.innerHTML = notas.map(n => `
+        <div class="rounded-xl border border-gray-200 bg-gray-50 px-4 py-3">
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slateOps mb-1">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
+            <span>${escapeAttr(n.fecha)}</span>
+          </div>
+          <p class="text-sm text-gray-700 whitespace-pre-wrap break-words">${escapeAttr(n.nota)}</p>
+        </div>`).join('');
+    }
+
     // ---- Render: Factores (muestra el último registro de cada código) ----
     function renderStockmFactores() {
       const tbody = document.getElementById('stockm-factores-tbody');
@@ -4361,6 +4456,13 @@
         const ultimo = getStockmUltimoRegistro(item);
         const factor = computeStockmFactor(ultimo);
         const total = (item.registros || []).length;
+        const nNotas = getStockmNotas(item).length;
+        const notasBtn = nNotas === 0
+          ? '<span class="text-gray-300" title="Sin notas">-</span>'
+          : `<button type="button" data-code="${code}" onclick="openStockmNotesModal(this.dataset.code)" title="${nNotas} nota${nNotas === 1 ? '' : 's'}" aria-label="Ver ${nNotas} nota${nNotas === 1 ? '' : 's'} de ${code}" class="relative inline-flex p-1.5 rounded-lg bg-indYellow/30 text-slateOps hover:bg-indYellow/50 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h8M8 14h5m-9 6l3.5-3H19a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v14z"></path></svg>
+              <span class="absolute -top-1.5 -right-1.5 min-w-[16px] h-4 px-1 rounded-full bg-slateOps text-white text-[10px] font-bold leading-4 text-center">${nNotas}</span>
+            </button>`;
         return `
           <tr class="hover:bg-gray-50 transition">
             <td class="py-3 px-4 whitespace-nowrap font-mono text-xs font-bold text-slateOps">${escapeAttr(item.codigo)}</td>
@@ -4381,7 +4483,7 @@
                 </button>
               </div>
             </td>
-            <td class="py-3 px-4 text-gray-700 break-words min-w-[180px]">${ultimo && ultimo.nota ? escapeAttr(ultimo.nota) : '<span class="text-gray-400">-</span>'}</td>
+            <td class="py-3 px-4 whitespace-nowrap text-center">${notasBtn}</td>
           </tr>`;
       }).join('');
     }
@@ -4429,7 +4531,7 @@
         const rowsData = stockMetros.map(item => {
           const ultimo = getStockmUltimoRegistro(item);
           const f = computeStockmFactor(ultimo);
-          return [item.codigo, getStockmDescripcion(item.codigo), f == null ? '' : Number(f.toFixed(4)), ultimo ? ultimo.stockFisico : '', ultimo ? ultimo.stockSistema : '', ultimo ? ultimo.fecha : '', ultimo ? ultimo.nota : ''];
+          return [item.codigo, getStockmDescripcion(item.codigo), f == null ? '' : Number(f.toFixed(3)), ultimo ? ultimo.stockFisico : '', ultimo ? ultimo.stockSistema : '', ultimo ? ultimo.fecha : '', getStockmNotas(item).map(n => `${n.fecha}: ${n.nota}`).join(' | ')];
         });
         exportStyledXlsx(`Factores_Stock_${getTodayISO()}.xlsx`, ['Código', 'Descripción', 'Longitud/Factor', 'Stock físico', 'Stock sistema (MT)', 'Fecha último registro', 'Notas'], rowsData);
       }
