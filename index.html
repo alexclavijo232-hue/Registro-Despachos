@@ -987,7 +987,7 @@
           <div class="card"><div class="card-head"><h3>Distribución por área</h3></div><div class="chart-box"><canvas id="rcA"></canvas></div></div>
           <div class="card"><div class="card-head"><h3>OC por mes</h3></div><div class="chart-box"><canvas id="rcO"></canvas></div></div>
           <div class="card"><div class="card-head"><h3>Vehículos programados vs recibidos</h3></div><div class="chart-box"><canvas id="rcP"></canvas></div>
-            <p class="chart-note">Datos tomados de los registros de recepción: programados y no programados según el campo Programación de cada registro; recibidos = todos los vehículos (GR) registrados en el mes.</p></div>
+            <p class="chart-note">Haz clic en la barra amarilla (Programados) de un mes para digitar los vehículos programados. Recibidos = vehículos (GR) registrados en Recepción en el mes.</p></div>
           <div class="card" style="grid-column:1 / -1;"><div class="card-head"><h3>Tiempo de descarga</h3></div><div class="chart-box"><canvas id="rcT"></canvas></div></div>
         </div>
       </section>
@@ -1044,6 +1044,20 @@
         <button type="button" class="btn btn-outline" id="roQuitar" onclick="recObsQuitar()">Quitar observación</button>
         <div style="display:flex; gap:10px;"><button type="button" class="btn btn-outline" onclick="recObsCerrar()">Cancelar</button><button type="button" class="btn btn-yellow" onclick="recObsGuardar()">Guardar observación</button></div>
       </div>
+    </div>
+  </div>
+
+  <div id="modalRecProg" class="modal-bg" onclick="recProgCerrar()">
+    <div class="modal-card" style="width:min(380px,100%);" onclick="event.stopPropagation()">
+      <div class="card-head"><h3 id="rpTitulo">Vehículos programados</h3><button type="button" class="btn btn-outline" onclick="recProgCerrar()">Cerrar ✕</button></div>
+      <form onsubmit="recProgGuardar(event)" autocomplete="off">
+        <div class="field"><label for="rpValor">Vehículos programados en el mes</label><input type="number" id="rpValor" class="control" min="0" step="1" inputmode="numeric" /></div>
+        <p class="chart-note" id="rpInfo" style="margin-top:8px;"></p>
+        <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:14px;">
+          <button type="button" class="btn btn-outline" onclick="recProgCerrar()">Cancelar</button>
+          <button type="submit" class="btn btn-yellow">💾 Guardar</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -1225,7 +1239,7 @@
 
     // Sube (todo, o solo las claves indicadas)
     async function syncSubir(manual, soloClaves) {
-      if (syncBusy || (window.authEsAdmin && !authEsAdmin())) return; syncBusy = true;
+      if (syncBusy || (typeof authEsAdmin === 'function' && !authEsAdmin())) return; syncBusy = true;
       if (manual) syncEstado('Subiendo…', '', 'Enviando datos a Supabase…');
       try {
         if (!soloClaves) ['guardarLocal', 'recSave', 'maeSave'].forEach(fn => { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
@@ -1283,7 +1297,7 @@
     }
     // Cada pocos segundos revisa si hubo cambios y los sube
     setInterval(() => {
-      if (!syncMeta.auto || syncBusy || (window.authEsAdmin && !authEsAdmin())) return;
+      if (!syncMeta.auto || syncBusy || (typeof authEsAdmin === 'function' && !authEsAdmin())) return;
       const s = syncSnap(), cambios = Object.keys(s).filter(k => syncLast[k] !== s[k]);
       if (!cambios.length) return;
       syncMeta.dirty = true; syncGuardarMeta();
@@ -1405,6 +1419,38 @@
 
     // ---------- Dashboard ----------
     let recCh = {};
+    // ---- Vehículos programados: se digitan por mes haciendo clic en la barra de Programados
+    const RC_PROG_KEY = 'oig_rec_prog_v1';
+    function recProgLeer() { try { return JSON.parse(localStorage.getItem(RC_PROG_KEY)) || {}; } catch (e) { return {}; } }
+    let recProgMes = '';
+    const recBarVals = { id: 'recBarVals', afterDatasetsDraw(ch) {
+      const c = ch.ctx; c.save(); c.font = '600 12px Inter, sans-serif'; c.fillStyle = '#374151'; c.textAlign = 'center';
+      ch.data.datasets.forEach((d, di) => ch.getDatasetMeta(di).data.forEach((b, i) => { const v = d.data[i]; if (v > 0) c.fillText(String(v), b.x, b.y - 5); }));
+      c.restore(); } };
+    function recProgIdx(e, ch) {
+      if (e.x == null || e.y == null || e.y < ch.chartArea.top || e.y > ch.chartArea.bottom) return -1;
+      const els = ch.getElementsAtEventForMode(e, 'index', { intersect: false }, true); if (!els.length) return -1;
+      const i = els[0].index, a = ch.getDatasetMeta(0).data[i], b = ch.getDatasetMeta(1).data[i];
+      return e.x <= (a.x + b.x) / 2 ? i : -1;
+    }
+    function recProgAbrir(k, recibidos, etiqueta) {
+      if (typeof authEsAdmin === 'function' && !authEsAdmin()) return;
+      recProgMes = k; const p = recProgLeer();
+      $r('rpTitulo').textContent = `Vehículos programados — ${etiqueta}`;
+      $r('rpValor').value = p[k] != null ? p[k] : '';
+      $r('rpInfo').textContent = `Recibidos en el mes: ${recibidos}`;
+      $r('modalRecProg').classList.add('open'); $r('rpValor').focus();
+    }
+    function recProgCerrar() { $r('modalRecProg').classList.remove('open'); }
+    function recProgGuardar(ev) {
+      ev.preventDefault();
+      if (typeof authEsAdmin === 'function' && !authEsAdmin()) return;
+      const txt = $r('rpValor').value.trim(), p = recProgLeer();
+      if (txt === '') delete p[recProgMes];
+      else { const v = parseInt(txt, 10); if (isNaN(v) || v < 0) { alert('Ingresa un número entero válido.'); return; } p[recProgMes] = v; }
+      try { localStorage.setItem(RC_PROG_KEY, JSON.stringify(p)); } catch (e) {}
+      recProgCerrar(); recDash();
+    }
     function recChart(id, cfg) { if (recCh[id]) recCh[id].destroy(); recCh[id] = new Chart($r(id), cfg); }
     function recDash() {
       $r('rk1').textContent = fmt(recUniq(recData.map(r => r.gr)));
@@ -1426,11 +1472,13 @@
       recChart('rcU', { type: 'bar', data: { labels, datasets: [{ label: 'Vehículos', data: ks.map(k => mon[k].gr.size), backgroundColor: '#97D700', borderRadius: 6 }] }, options: base });
       recChart('rcO', { type: 'bar', data: { labels, datasets: [{ label: 'OC', data: ks.map(k => mon[k].oc.size), backgroundColor: '#FFD100', borderRadius: 6 }] }, options: base });
 
-      recChart('rcP', { type: 'bar', data: { labels, datasets: [
-        { label: 'Programados', data: ks.map(k => mon[k].pgP.size), backgroundColor: '#FFD100', borderRadius: 6 },
-        { label: 'No programados', data: ks.map(k => mon[k].pgN.size), backgroundColor: '#F18448', borderRadius: 6 },
+      const prog = recProgLeer();
+      recChart('rcP', { type: 'bar', plugins: [recBarVals], data: { labels, datasets: [
+        { label: 'Programados', data: ks.map(k => prog[k] || 0), backgroundColor: '#FFD100', borderRadius: 6, minBarLength: 6 },
         { label: 'Recibidos', data: ks.map(k => mon[k].gr.size), backgroundColor: '#97D700', borderRadius: 6 }] },
-        options: { ...base, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } } } });
+        options: { ...base, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } },
+          onClick: (e, _, ch) => { const i = recProgIdx(e, ch); if (i >= 0) recProgAbrir(ks[i], mon[ks[i]].gr.size, labels[i]); },
+          onHover: (e, _, ch) => { ch.canvas.style.cursor = recProgIdx(e, ch) >= 0 && (typeof authEsAdmin !== 'function' || authEsAdmin()) ? 'pointer' : 'default'; } } });
 
       const ar = {};
       recData.forEach(r => { if (r.ar !== 'MANTENIMIENTO') ar[r.ar] = (ar[r.ar] || 0) + r.tot; });
@@ -1447,7 +1495,7 @@
     // ---------- Consultas ----------
     function recCalcOC(x) { x.pe = +(x.cm - x.tot).toFixed(2); x.es = (x.cm > 0 && x.pe <= 0) ? 'CONCILIADO' : 'PENDIENTE'; }
     function recLimpiar() { $r('rcFor').value = ''; $r('rcCod').value = ''; $r('rcEst').value = ''; recCons(); }
-    const ACT_OBS = '<svg viewBox="0 0 24 24"><path d="M4 22V4a1 1 0 0 1 1-1h13l-2 5 2 5H5"/></svg>';
+    const ACT_OBS = '<svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M12 7v4"/><path d="M12 14h.01"/></svg>';
     const ACT_VER = '<svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
     const ACT_DEL = '<svg viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
     const recEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
@@ -1989,7 +2037,7 @@
       g.items.map(x => x[1]).sort((x, y) => y - x).forEach(i => { recAjustaOC(recData[i], -1); recData.splice(i, 1); });
       recSave(); recTabla(); recCons();
     }
-    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { recDetCerrar(); recGrCerrar(); recObsCerrar(); recObsVerCerrar(); recConfCerrar(); } });
+    document.addEventListener('keydown', ev => { if (ev.key === 'Escape') { recDetCerrar(); recGrCerrar(); recObsCerrar(); recObsVerCerrar(); recConfCerrar(); recProgCerrar(); } });
   </script>
 
   <script>
