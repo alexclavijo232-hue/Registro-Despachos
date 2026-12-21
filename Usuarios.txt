@@ -1,0 +1,5 @@
+Usuario
+
+Usuario		Contraseña
+admin		Alm@Admin2026
+consulta	Alm@Consulta2026	
