@@ -1296,7 +1296,12 @@
         filas.forEach(f => { if (!SYNC_RE.test(f.key)) return; const raw = syncRaw(f.value); if (raw != null && localStorage.getItem(f.key) !== raw) { localStorage.setItem(f.key, raw); cambios++; } });
         syncMeta.auto = true; syncMeta.dirty = false; syncMeta.last = Date.now(); syncGuardarMeta();
         syncLast = syncSnap();
-        if (cambios) { sessionStorage.setItem('sync_msg', `Datos actualizados desde Supabase (${cambios} conjunto(s)).`); location.reload(); return; }
+        if (cambios) {
+          const ult = +sessionStorage.getItem('sync_reload_ts') || 0;
+          if (Date.now() - ult < 60000) { syncEstado('Conectado', 'ok', `Datos sincronizados (${syncHora()}).`); return; }   // evita recargas en bucle
+          sessionStorage.setItem('sync_reload_ts', String(Date.now()));
+          sessionStorage.setItem('sync_msg', `Datos actualizados desde Supabase (${cambios} conjunto(s)).`); location.reload(); return;
+        }
         syncEstado('Conectado', 'ok', `Todo al día (${syncHora()}). Los cambios se suben solos.`);
         if (manual) alert('Los datos de este navegador ya coinciden con Supabase.');
       } catch (e) {
@@ -2410,7 +2415,7 @@
         (areasSel.size === 0 || areasSel.has((x.area || '').toUpperCase())));
     }
     function renderConsultaFor() {
-      estSyncRecepcion();
+      estSyncRecepcion(false);
       const rows = estFiltrar();
       const m = new Map();
       rows.forEach(x => {
@@ -2718,7 +2723,7 @@
     }
 
     // Cant. recibida de Estiba = total recibido registrado en la hoja Recepción (por FOR y código); las FOR nuevas se agregan solas
-    function estSyncRecepcion() {
+    function estSyncRecepcion(persistir = true) {
       const mapa = new Map();
       recOC.forEach(o => mapa.set(String(o.oc || '').trim().toUpperCase() + '|' + String(o.cd), o));
       let cambio = false; const vistos = new Set();
@@ -2737,7 +2742,7 @@
         resumenData.push({ lugar: 'OIG - EL ALTO', codigo: String(o.cd), descripcion: o.ds, tipo: tipoDeCodigo(String(o.cd), o.ds), forCode: o.oc, area: o.ar, recepcion: Number(o.tot), estibado: 0, pendiente: Number(o.tot) });
         cambio = true;
       });
-      if (cambio) guardarLocal();
+      if (cambio && persistir) guardarLocal();   // al abrir la página solo se recalcula en memoria (evita que la sincronización recargue en bucle)
     }
     function estMFull(on) { $r('modalEst').firstElementChild.classList.toggle('full', !!on); }
     function recMFull(on) { $r('modalRecM').firstElementChild.classList.toggle('full', !!on); }
@@ -2745,7 +2750,7 @@
     function recRegistrarFOR(oc) { recMAbrir(); $r('rmFor').value = oc; recMBuscar(); }
 
     function initApp() {
-      estSyncRecepcion();
+      estSyncRecepcion(false);
       renderDashboard();
       poblarFiltrosConsulta();
       renderConsultaFor();
