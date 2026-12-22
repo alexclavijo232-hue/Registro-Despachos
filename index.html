@@ -610,7 +610,7 @@
     .user-drop .ud-out:hover { background:#FEF2F2; }
     .login-msg.ok { display:block; background:#EEF8DC; color:#15803D; border:1px solid #C5E599; }
     /* Usuario de consulta: solo visualizar y consultar */
-    body.role-consulta .menu-btn[data-menu="despachos"], body.role-consulta .menu-btn[data-menu="maestro"], body.role-consulta #syncBtnUp,
+    body.role-consulta .menu-btn[data-menu="proyeccion"], body.role-consulta .menu-btn[data-menu="despachos"], body.role-consulta .menu-btn[data-menu="maestro"], body.role-consulta #syncBtnUp,
     body.role-consulta [onclick*="Eliminar"], body.role-consulta [onclick*="recEditar"], body.role-consulta [onclick*="estMEditar"], body.role-consulta [onclick*="recMEditar"],
     body.role-consulta [onclick*="estMAbrir"], body.role-consulta [onclick*="recMAbrir"], body.role-consulta [onclick*="maeCargar"], body.role-consulta [onclick*="maeLimpiar"],
     body.role-consulta [onclick*="RegistrarFOR"], body.role-consulta [onclick*="restaurarBase"], body.role-consulta [onclick*="maeFile"] { display:none !important; }
@@ -715,6 +715,10 @@
         <svg viewBox="0 0 24 24"><rect x="1" y="6" width="14" height="11" rx="1"></rect><path d="M15 10h4l3 3v4h-7z"></path><circle cx="6" cy="19" r="2"></circle><circle cx="18" cy="19" r="2"></circle></svg>
         <span class="menu-label">Despachos</span>
       </button>
+      <button class="menu-btn" data-menu="proyeccion" onclick="openProyeccion('estiba')">
+        <svg viewBox="0 0 24 24"><polyline points="3 17 9 11 13 15 21 7"></polyline><polyline points="15 7 21 7 21 13"></polyline></svg>
+        <span class="menu-label">Proyección</span>
+      </button>
       <button class="menu-btn" data-menu="maestro" onclick="openMaestro('oc')">
         <svg viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"></ellipse><path d="M4 5v6c0 1.7 3.6 3 8 3s8-1.3 8-3V5"></path><path d="M4 11v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"></path></svg>
         <span class="menu-label">Maestro</span>
@@ -754,6 +758,35 @@
 
     <main class="container">
 
+      <section id="view-proyeccion" class="view">
+        <div id="proy-consumo" style="display:none;">
+          <div class="card" style="text-align:center; padding:48px 24px;">
+            <h3 style="margin-bottom:8px;">Consumo de materiales</h3>
+            <p style="color:var(--text-muted); max-width:520px; margin:0 auto;">Esta sección está lista para configurarse. Define la fuente del consumo (por ejemplo, las salidas de Despachos) y los indicadores que quieres proyectar.</p>
+          </div>
+        </div>
+        <div id="proy-estiba">
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head"><h3>Estiba de materiales — selecciona los trimestres</h3></div>
+            <div class="chips" id="proyTrims" style="gap:8px;"></div>
+            <p class="chart-note" id="proyNota" style="margin-top:10px;"></p>
+          </div>
+          <div class="kpi-grid" id="proyKpis"></div>
+          <div class="card" style="margin-bottom:18px;">
+            <div class="card-head"><h3>Proyección por material</h3></div>
+            <div class="table-wrap"><table>
+              <thead><tr><th>Material</th><th class="num">Estibado (cantidad)</th><th class="num">Estibado (paquetes)</th><th class="num">Promedio mensual (paq/mes)</th><th class="num">Pendiente (cantidad)</th><th class="num">Pendiente (paquetes)</th><th class="num">Meses proyectados (ritmo real)</th><th class="num">Meses (ritmo estándar)</th><th>Término estimado</th></tr></thead>
+              <tbody id="proyBody"></tbody>
+            </table></div>
+            <p class="chart-note" style="margin-top:10px;">Meses proyectados = paquetes pendientes por estibar ÷ promedio mensual de paquetes estibados en los trimestres elegidos. El ritmo estándar usa los paquetes por día de cada material × 22 días hábiles. Los paquetes pendientes se calculan con los paquetes de cada OC en Recepción.</p>
+          </div>
+          <div class="card">
+            <div class="card-head"><h3>Estibado vs pendiente y meses de estiba proyectados</h3></div>
+            <div style="position:relative; height:340px;"><canvas id="chartProyEst"></canvas></div>
+            <p class="chart-note">Barras = paquetes estibados en el periodo y paquetes pendientes por material (eje izquierdo). Línea = meses de estiba que representa lo pendiente con el ritmo real (eje derecho, tope de 24 meses).</p>
+          </div>
+        </div>
+      </section>
       <section id="view-despachos" class="view"><iframe id="despFrame" title="Despachos"></iframe></section>
 
 
@@ -1367,23 +1400,26 @@
     // Menú lateral (Dashboard / Recepción / Estiba / Despachos / Maestro) y pestañas superiores
     const DESP_TABS = [['consultar', 'Consultas'], ['registrar', 'Registros'], ['factores', 'Factores'], ['saldos', 'Control de Saldos']];
     const EST_TABS = [['consultar', 'Consultas'], ['registrar', 'Registros']];
+    const PROY_TABS = [['consumo', 'Consumo de materiales'], ['estiba', 'Estiba materiales']];
+    let proyTab = 'estiba';
     const MAE_TABS = [['oc', 'OC'], ['rq', 'Requerimientos'], ['mat', 'Matriz materiales']];
     let despTab = 'consultar';
     function menuSync() {
       const des = vistaActual === 'despachos', desMae = des && despTab.startsWith('m-');
       const maes = vistaActual === 'mae-recepcion' || desMae;
-      const sub = ['consultar', 'registrar'].includes(vistaActual);
+      const sub = ['consultar', 'registrar'].includes(vistaActual), proy = vistaActual === 'proyeccion';
       document.querySelectorAll('.menu-btn[data-menu]').forEach(b => {
         const k = b.dataset.menu;
-        b.classList.toggle('active', k === 'dashboard' ? vistaActual === 'dashboard' : k === 'despachos' ? (des && !desMae) : k === 'maestro' ? maes : (sub && modulo === k));
+        b.classList.toggle('active', k === 'dashboard' ? vistaActual === 'dashboard' : k === 'despachos' ? (des && !desMae) : k === 'proyeccion' ? proy : k === 'maestro' ? maes : (sub && modulo === k));
       });
       // pestañas superiores
-      const tabs = maes ? MAE_TABS : (des ? DESP_TABS : (sub ? EST_TABS : null)), cur = maes ? (vistaActual === 'mae-recepcion' ? 'oc' : (despTab === 'm-rq' ? 'rq' : 'mat')) : (des ? despTab : vistaActual), tt = $r('topTabs');
+      const tabs = proy ? PROY_TABS : (maes ? MAE_TABS : (des ? DESP_TABS : (sub ? EST_TABS : null))), cur = proy ? proyTab : (maes ? (vistaActual === 'mae-recepcion' ? 'oc' : (despTab === 'm-rq' ? 'rq' : 'mat')) : (des ? despTab : vistaActual)), tt = $r('topTabs');
       if (tabs) { tt.innerHTML = tabs.map(([k, l]) => `<button type="button" class="mod-btn${k === cur ? ' active' : ''}" onclick="topTab('${k}')">${l}</button>`).join(''); tt.style.display = 'inline-flex'; }
       else tt.style.display = 'none';
       $r('modSwitch').style.display = vistaActual === 'dashboard' ? 'inline-flex' : 'none';
     }
     function topTab(k) {
+      if (vistaActual === 'proyeccion') return openProyeccion(k);
       if (['oc', 'rq', 'mat'].includes(k)) return openMaestro(k);
       if (vistaActual === 'despachos') openDespachos(k); else setView(k);
     }
@@ -1671,6 +1707,82 @@
     };
     try { const s = JSON.parse(localStorage.getItem('oig_est_std_v1')); if (s) Object.keys(s).forEach(k => { if (EST_PARAM[k] && s[k] > 0) EST_PARAM[k].min = s[k]; }); } catch (e) {}
     let estCh = {};
+
+    // ================= PROYECCIÓN =================
+    const PROY_TIPOS = ['TUBING', 'VARILLAS', 'CAÑOS'];
+    const PROY_TRIM_TXT = ['ene–mar', 'abr–jun', 'jul–sep', 'oct–dic'];
+    let proySel = null;   // trimestres elegidos (Set)
+    const proyQ = f => f.slice(0, 4) + '-T' + (Math.floor((+f.slice(5, 7) - 1) / 3) + 1);
+    const proyQLabel = q => { const [y, t] = q.split('-T'); return `T${t} ${y}`; };
+    function proyMesesTrim(q) {   // meses transcurridos del trimestre (el trimestre en curso cuenta solo lo avanzado)
+      const [y, t] = q.split('-T').map(Number), ini = new Date(y, 3 * (t - 1), 1), fin = new Date(y, 3 * t, 1), hoy = new Date();
+      if (hoy >= fin) return 3; if (hoy < ini) return 0;
+      return Math.max(0.25, 3 * (hoy - ini) / (fin - ini));
+    }
+    function openProyeccion(tab) {
+      proyTab = tab || 'estiba'; vistaActual = 'proyeccion';
+      document.querySelectorAll('.view').forEach(x => x.classList.remove('active'));
+      $r('view-proyeccion').classList.add('active');
+      menuSync();
+      $r('headerTitle').textContent = 'Proyección — ' + (proyTab === 'estiba' ? 'Estiba materiales' : 'Consumo de materiales');
+      $r('proy-consumo').style.display = proyTab === 'consumo' ? '' : 'none';
+      $r('proy-estiba').style.display = proyTab === 'estiba' ? '' : 'none';
+      if (proyTab === 'estiba') proyRender(true);
+    }
+    function proyToggle(q, on) { if (on) proySel.add(q); else proySel.delete(q); proyRender(false); }
+    function proyCalc() {
+      estSyncRecepcion(false);
+      const sel = [...proySel].sort(), meses = sel.reduce((a, q) => a + proyMesesTrim(q), 0);
+      const regs = registrosData.filter(r => (r.fecha || '').length >= 7 && proySel.has(proyQ(r.fecha)));
+      const ocMap = new Map(recOC.map(o => [String(o.oc || '').trim().toUpperCase() + '|' + String(o.cd), o]));
+      const xpCod = {}, xpTipo = {};   // cantidad por paquete promedio (respaldo cuando una línea no tiene paquetes en Recepción)
+      registrosData.forEach(r => { const t = (r.tipoMaterial || '').toUpperCase(), c = String(r.codigo);
+        (xpCod[c] = xpCod[c] || [0, 0]); xpCod[c][0] += Number(r.total || 0); xpCod[c][1] += Number(r.cantPaquetes || 0);
+        (xpTipo[t] = xpTipo[t] || [0, 0]); xpTipo[t][0] += Number(r.total || 0); xpTipo[t][1] += Number(r.cantPaquetes || 0); });
+      const prom = a => a && a[1] ? a[0] / a[1] : 0;
+      const filas = PROY_TIPOS.map(t => {
+        const rs = regs.filter(r => (r.tipoMaterial || '').toUpperCase() === t);
+        const estCant = rs.reduce((a, r) => a + Number(r.total || 0), 0), estPaq = rs.reduce((a, r) => a + Number(r.cantPaquetes || 0), 0);
+        let pendCant = 0, pendPaq = 0;
+        resumenData.filter(x => (x.tipo || '').toUpperCase() === t && Number(x.pendiente) > 0).forEach(x => {
+          const p = Number(x.pendiente), o = ocMap.get(String(x.forCode || '').trim().toUpperCase() + '|' + String(x.codigo));
+          pendCant += p;
+          if (o && Number(o.tot) > 0 && Number(o.pq) > 0) pendPaq += p * o.pq / o.tot;
+          else { const xp = prom(xpCod[String(x.codigo)]) || prom(xpTipo[t]) || 1; pendPaq += p / xp; }
+        });
+        const ritmo = meses ? estPaq / meses : 0, cap = EST_PARAM[t].dia * 22;
+        return { t, nom: EST_PARAM[t].nom, estCant, estPaq, ritmo, pendCant, pendPaq, mesesReal: ritmo > 0 ? pendPaq / ritmo : null, mesesStd: cap ? pendPaq / cap : null };
+      });
+      const tot = filas.reduce((a, f) => ({ estCant: a.estCant + f.estCant, estPaq: a.estPaq + f.estPaq, ritmo: a.ritmo + f.ritmo, pendCant: a.pendCant + f.pendCant, pendPaq: a.pendPaq + f.pendPaq }), { estCant: 0, estPaq: 0, ritmo: 0, pendCant: 0, pendPaq: 0 });
+      tot.mesesReal = tot.ritmo > 0 ? tot.pendPaq / tot.ritmo : null;
+      tot.mesesStd = tot.pendPaq / PROY_TIPOS.reduce((a, t) => a + EST_PARAM[t].dia * 22, 0);
+      return { filas, tot, meses, sel };
+    }
+    const proyMM = v => v == null ? '—' : (v > 24 ? '> 24' : proyN(v, 1));
+    const proyFin = m => { if (m == null) return '—'; if (m > 24) return 'Más de 2 años'; const d = new Date(); d.setDate(d.getDate() + Math.round(m * 30.4)); return recMeses[d.getMonth()] + ' ' + d.getFullYear(); };
+    const proyN = (v, d = 1) => v == null ? '—' : Number(v).toLocaleString('es-PE', { maximumFractionDigits: d });
+    function proyRender(inicial) {
+      const todos = [...new Set(registrosData.map(r => (r.fecha || '').length >= 7 ? proyQ(r.fecha) : null).filter(Boolean))].sort();
+      if (!proySel || inicial) { proySel = new Set(proySel && [...proySel].filter(q => todos.includes(q)).length ? [...proySel].filter(q => todos.includes(q)) : todos.slice(-1)); }
+      $r('proyTrims').innerHTML = todos.length ? todos.map(q => `<label class="chip"><input type="checkbox" ${proySel.has(q) ? 'checked' : ''} onchange="proyToggle('${q}', this.checked)" /> ${proyQLabel(q)} <span style="font-weight:400; color:var(--text-muted);">(${PROY_TRIM_TXT[+q.slice(-1) - 1]})</span></label>`).join('') : '<span style="color:var(--text-muted);">Aún no hay registros de estiba.</span>';
+      if (!proySel.size) { $r('proyKpis').innerHTML = ''; $r('proyBody').innerHTML = '<tr><td colspan="9" style="text-align:center; color:var(--text-muted); padding:18px;">Selecciona al menos un trimestre.</td></tr>'; $r('proyNota').textContent = ''; if (estCh.chartProyEst) { estCh.chartProyEst.destroy(); delete estCh.chartProyEst; } return; }
+      const { filas, tot, meses, sel } = proyCalc();
+      $r('proyNota').textContent = `Periodo: ${sel.map(proyQLabel).join(' + ')} · ${proyN(meses, 1)} meses considerados${sel.some(q => proyMesesTrim(q) < 3) ? ' (el trimestre en curso cuenta solo el tiempo transcurrido)' : ''}.`;
+      $r('proyKpis').innerHTML = recKpi('Paquetes estibados', fmt(tot.estPaq), 'green') + recKpi('Paquetes pendientes por estibar', fmt(tot.pendPaq), 'yellow') + recKpi('Ritmo mensual (paq/mes)', proyN(tot.ritmo, 0)) + recKpi('Meses de estiba proyectados', proyMM(tot.mesesReal), 'orange');
+      const fila = (n, f, cls) => `<tr class="${cls || ''}"><td><strong>${n}</strong></td><td class="num">${fmt(f.estCant)}</td><td class="num">${fmt(f.estPaq)}</td><td class="num">${proyN(f.ritmo, 0)}</td><td class="num">${fmt(f.pendCant)}</td><td class="num">${fmt(f.pendPaq)}</td><td class="num"><strong>${proyMM(f.mesesReal)}</strong></td><td class="num">${proyMM(f.mesesStd)}</td><td>${proyFin(f.mesesReal)}</td></tr>`;
+      $r('proyBody').innerHTML = filas.map(f => fila(f.nom, f)).join('') + fila('TOTAL', tot, 'total-row');
+      const ptsLinea = { id: 'proyVals', afterDatasetsDraw(ch) {
+        const c = ch.ctx; c.save(); c.font = '600 12px Inter, sans-serif'; c.textAlign = 'center';
+        ch.data.datasets.forEach((d, di) => ch.getDatasetMeta(di).data.forEach((b, i) => { const v = d.data[i]; if (v == null || v <= 0) return; c.fillStyle = d.type === 'line' ? '#1F2937' : '#374151'; c.fillText(d.type === 'line' ? (d.real[i] > 24 ? '> 24 m' : proyN(v, 1) + ' m') : fmt(v), b.x, b.y - 8); }));
+        c.restore(); } };
+      estChart('chartProyEst', { type: 'bar', plugins: [ptsLinea], data: { labels: filas.map(f => f.nom), datasets: [
+          { label: 'Estibado en el periodo (paq)', data: filas.map(f => Math.round(f.estPaq)), backgroundColor: '#97D700', borderRadius: 6, yAxisID: 'y' },
+          { label: 'Pendiente por estibar (paq)', data: filas.map(f => Math.round(f.pendPaq)), backgroundColor: '#FFD100', borderRadius: 6, yAxisID: 'y' },
+          { type: 'line', label: 'Meses proyectados (ritmo real)', data: filas.map(f => f.mesesReal == null ? null : Math.min(24, +f.mesesReal.toFixed(1))), real: filas.map(f => f.mesesReal), borderColor: '#4B4F54', backgroundColor: '#4B4F54', borderWidth: 3, pointRadius: 6, tension: 0.2, yAxisID: 'y1' }] },
+        options: { responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } } },
+          scales: { y: { beginAtZero: true, grid: { color: '#EEF1F4' }, title: { display: true, text: 'Paquetes' }, ticks: { callback: v => fmt(v) }, grace: '12%' },
+                    y1: { position: 'right', beginAtZero: true, grid: { display: false }, title: { display: true, text: 'Meses' }, grace: '20%' }, x: { grid: { display: false } } } } });
+    }
     function estChart(id, cfg) { if (estCh[id]) estCh[id].destroy(); estCh[id] = new Chart($r(id), cfg); }
     const estSel = id => [...document.querySelectorAll(`#${id} input[type=checkbox]:checked`)].map(i => i.value);
     function estSyncTipo(el) { $r('selProy').value = el.value; $r('selStd').value = el.value; renderEstExtra(); }
@@ -2843,7 +2955,7 @@
     (function authProteger() {
       const _setView = setView;
       setView = function (v) { if (!authPuedeVista(v)) { authDenegado(); v = 'dashboard'; } return _setView(v); };
-      ['openDespachos', 'openMaestro'].forEach(fn => { const o = window[fn]; window[fn] = function () { if (!authEsAdmin()) { authDenegado(); return setView('dashboard'); } return o.apply(this, arguments); }; });
+      ['openDespachos', 'openMaestro', 'openProyeccion'].forEach(fn => { const o = window[fn]; window[fn] = function () { if (!authEsAdmin()) { authDenegado(); return setView('dashboard'); } return o.apply(this, arguments); }; });
       // Funciones que modifican datos: solo el administrador
       ['estMAbrir', 'estMGuardar', 'estMEditar', 'estEliminarReg', 'estEliminarGrupo', 'importarExcel', 'restaurarBase', 'maeCargar', 'maeLimpiar',
        'recEliminarOC', 'recEditar', 'recEdGuardar', 'recEliminar', 'recMAbrir', 'recMGuardar', 'recConfOk', 'recMGuardarFinal', 'recMEditar', 'recEliminarReg', 'recEliminarGR', 'recObsGuardar', 'recObsQuitar', 'recRegistrarFOR', 'estRegistrarFOR']
