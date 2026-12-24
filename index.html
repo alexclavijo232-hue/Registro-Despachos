@@ -596,12 +596,13 @@
     .user-chip button:hover { background:#E5E7EB; }
     /* Menú de usuario (esquina superior derecha) */
     .user-menu { position:relative; }
-    .user-avatar { width:38px; height:38px; border-radius:50%; border:2px solid #FFD100; background:#2A2E33; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; transition:transform .12s, box-shadow .12s; }
+    .user-avatar { width:40px; height:40px; border-radius:50%; border:0; background:transparent; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0; transition:transform .12s, box-shadow .12s; }
     .user-avatar:hover, .user-avatar[aria-expanded="true"] { box-shadow:0 0 0 3px rgba(255,209,0,.35); }
-    .user-avatar svg { width:19px; height:19px; fill:none; stroke:#FFD100; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+    .user-avatar svg { width:100%; height:100%; display:block; }
+    .ud-ico { width:38px; height:38px; flex:none; } .ud-ico svg { width:100%; height:100%; display:block; }
     .user-drop { display:none; position:absolute; right:0; top:46px; min-width:230px; background:#fff; border:1px solid #E5E7EB; border-radius:12px; box-shadow:0 14px 36px rgba(17,24,39,.18); padding:6px; z-index:300; }
     .user-drop.open { display:block; }
-    .ud-head { padding:10px 12px 11px; border-bottom:1px solid #EEF0F2; margin-bottom:4px; }
+    .ud-head { padding:10px 12px 11px; border-bottom:1px solid #EEF0F2; margin-bottom:4px; display:flex; align-items:center; gap:10px; }
     .ud-name { font-size:14px; font-weight:700; color:#111827; margin-bottom:5px; }
     .user-drop button { width:100%; display:flex; align-items:center; gap:10px; border:0; background:transparent; padding:9px 12px; border-radius:8px; font:inherit; font-size:13.5px; font-weight:500; color:#1F2937; cursor:pointer; text-align:left; }
     .user-drop button:hover { background:#F3F4F6; }
@@ -741,14 +742,15 @@
       <h1 id="headerTitle">Dashboard</h1>
       <div class="topbar-right">
         <div class="mod-switch" id="topTabs" style="display:none;"></div>
+        <select id="selAnio" class="control" title="Año" aria-label="Año" onchange="dashSetAnio(this.value)" style="width:auto; padding:7px 12px; display:none;"></select>
         <div class="mod-switch" id="modSwitch">
           <button type="button" class="mod-btn" id="btnModRecepcion" onclick="setModulo('recepcion')">Recepción</button>
           <button type="button" class="mod-btn active" id="btnModEstiba" onclick="setModulo('estiba')">Estiba</button>
         </div>
         <div class="user-menu" id="userMenu">
-          <button type="button" class="user-avatar" id="userAvatar" onclick="authToggleMenu(event)" aria-haspopup="true" aria-expanded="false" title="Usuario"><svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></button>
+          <button type="button" class="user-avatar" id="userAvatar" onclick="authToggleMenu(event)" aria-haspopup="true" aria-expanded="false" title="Usuario"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#FCD227"/><circle cx="50" cy="33" r="16" fill="#fff"/><path d="M22.7 74V59C22.7 53 28 49 36.5 46.8C40 50.5 44.7 52.2 50 52.2C55.3 52.2 60 50.5 63.5 46.8C72 49 77.3 53 77.3 59V74Z" fill="#fff"/></svg></button>
           <div class="user-drop" id="userDrop" role="menu" onclick="event.stopPropagation()">
-            <div class="ud-head"><div class="ud-name" id="ucName"></div><span class="uc-role" id="ucRole"></span></div>
+            <div class="ud-head"><span class="ud-ico"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="48" fill="#FCD227"/><circle cx="50" cy="33" r="16" fill="#fff"/><path d="M22.7 74V59C22.7 53 28 49 36.5 46.8C40 50.5 44.7 52.2 50 52.2C55.3 52.2 60 50.5 63.5 46.8C72 49 77.3 53 77.3 59V74Z" fill="#fff"/></svg></span><div><div class="ud-name" id="ucName"></div><span class="uc-role" id="ucRole"></span></div></div>
             <button type="button" role="menuitem" id="udConfig" onclick="authAbrirConfig()"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Configuración</button>
             <button type="button" role="menuitem" class="ud-out" onclick="authLogout()"><svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesión</button>
           </div>
@@ -1417,6 +1419,7 @@
       if (tabs) { tt.innerHTML = tabs.map(([k, l]) => `<button type="button" class="mod-btn${k === cur ? ' active' : ''}" onclick="topTab('${k}')">${l}</button>`).join(''); tt.style.display = 'inline-flex'; }
       else tt.style.display = 'none';
       $r('modSwitch').style.display = vistaActual === 'dashboard' ? 'inline-flex' : 'none';
+      $r('selAnio').style.display = vistaActual === 'dashboard' ? '' : 'none'; if (vistaActual === 'dashboard') dashAnioInit();
     }
     function topTab(k) {
       if (vistaActual === 'proyeccion') return openProyeccion(k);
@@ -1559,7 +1562,7 @@
         const wd = wb.addWorksheet('Dashboard', { views: [{ showGridLines: false }] });
         wd.getColumn(1).width = 34; for (let c = 2; c <= 16; c++) wd.getColumn(c).width = 13;
         wd.mergeCells('A1:H1'); const t1 = wd.getCell('A1'); t1.value = 'Dashboard de Recepción — OIG Perú · El Alto'; t1.font = { bold: true, size: 16, color: { argb: 'FF4B4F54' } };
-        wd.getCell('A2').value = `Generado el ${new Date().toLocaleString('es-PE')} · ${regs.length} registros`; wd.getCell('A2').font = { italic: true, color: { argb: 'FF68707A' } };
+        wd.getCell('A2').value = `Generado el ${new Date().toLocaleString('es-PE')} · Año del dashboard: ${dashAnio || 'todos los años'}`; wd.getCell('A2').font = { italic: true, color: { argb: 'FF68707A' } };
         let r0 = 4; ['Indicador', 'Valor'].forEach((h, i) => { const c = wd.getCell(r0, i + 1); c.value = h; Object.assign(c, HEAD, { border: BORDE }); });
         kpis.forEach(([n, v], i) => { const a = wd.getCell(r0 + 1 + i, 1), b = wd.getCell(r0 + 1 + i, 2); a.value = n; b.value = v; b.numFmt = '#,##0'; b.font = { bold: true }; a.border = b.border = BORDE; });
         let row = r0 + kpis.length + 3;
@@ -1587,6 +1590,7 @@
       }
  if (recCh[id]) recCh[id].destroy(); recCh[id] = new Chart($r(id), cfg); }
     function recDash() {
+      const recData = recDashDatos(), recOC = recDashOC();
       $r('rk1').textContent = fmt(recUniq(recData.map(r => r.gr)));
       $r('rk2').textContent = fmt(recOC.reduce((s, x) => s + x.pq, 0));
       $r('rk3').textContent = fmt(recData.reduce((s, r) => s + r.tot, 0));
@@ -2288,7 +2292,8 @@
         if (!lineas.has(k)) lineas.set(k, { oc, cd, ds: ds || '', ar: ar || '', cant: 0, rec: 0 });
         const l = lineas.get(k); if (!l.ds && ds) l.ds = ds; if (!l.ar && ar) l.ar = ar; return l;
       };
-      recOC.forEach(x => { if (tipoDeCodigo(String(x.cd), x.ds) !== tipo) return; get(String(x.oc || '').trim().toUpperCase(), String(x.cd), x.ds, x.ar).cant += Number(x.cm || 0); });
+      const mpA = dashMapaAnios();
+      recOC.forEach(x => { if (tipoDeCodigo(String(x.cd), x.ds) !== tipo || (dashAnio !== '' && mpA.get(String(x.oc || '').trim().toUpperCase()) !== dashAnio)) return; get(String(x.oc || '').trim().toUpperCase(), String(x.cd), x.ds, x.ar).cant += Number(x.cm || 0); });
       dashRes().forEach(x => { if ((x.tipo || '').toUpperCase() !== tipo) return; get(String(x.forCode || '').trim().toUpperCase(), String(x.codigo), x.descripcion, x.area).rec += Number(x.recepcion || 0); });
       const ocs = new Map();
       lineas.forEach(l => {
@@ -2384,8 +2389,25 @@
     // 3. DASHBOARD, GRÁFICOS Y TABLA RESUMEN GENERAL
     // =========================================================================
     const DASH_TIPOS = ['TUBING', 'VARILLAS', 'CAÑOS'];
-    const dashRes = () => resumenData.filter(x => DASH_TIPOS.includes((x.tipo || '').toUpperCase()));
-    const dashReg = () => registrosData.filter(r => DASH_TIPOS.includes((r.tipoMaterial || '').toUpperCase()));
+    // ---------- Año del dashboard (Recepción y Estiba) ----------
+    // Recepción: por fecha de cada registro. Estiba: gráficos por fecha de estiba; totales por FOR según el año en que se recepcionó la FOR.
+    let dashAnio = null;   // null = sin iniciar · '' = todos los años
+    function dashAnios() { return [...new Set([...recData.map(r => (r.f || '').slice(0, 4)), ...registrosData.map(r => (r.fecha || '').slice(0, 4))].filter(y => /^\d{4}$/.test(y)))].sort().reverse(); }
+    function dashAnioInit() {
+      const ys = dashAnios();
+      if (dashAnio === null) { const g = sessionStorage.getItem('dash_anio'); dashAnio = g !== null ? g : (ys[0] || ''); }
+      if (dashAnio !== '' && !ys.includes(dashAnio)) dashAnio = ys[0] || '';
+      const sel = $r('selAnio'); if (!sel) return;
+      const html = '<option value="">Todos los años</option>' + ys.map(y => `<option value="${y}">${y}</option>`).join('');
+      if (sel.dataset.ys !== html) { sel.innerHTML = html; sel.dataset.ys = html; }
+      sel.value = dashAnio;
+    }
+    function dashSetAnio(v) { dashAnio = v; try { sessionStorage.setItem('dash_anio', v); } catch (e) {} if (modulo === 'recepcion') recDash(); else renderDashboard(); }
+    function dashMapaAnios() { const m = new Map(); recData.forEach(r => { const y = (r.f || '').slice(0, 4), k = String(r.oc || '').trim().toUpperCase(); if (!m.has(k) || m.get(k) > y) m.set(k, y); }); return m; }
+    const recDashDatos = () => { dashAnioInit(); return dashAnio === '' ? recData : recData.filter(r => (r.f || '').slice(0, 4) === dashAnio); };
+    const recDashOC = () => { dashAnioInit(); if (dashAnio === '') return recOC; const mp = dashMapaAnios(); return recOC.filter(x => mp.get(String(x.oc || '').trim().toUpperCase()) === dashAnio); };
+    const dashRes = () => { dashAnioInit(); const mp = dashMapaAnios(); return resumenData.filter(x => DASH_TIPOS.includes((x.tipo || '').toUpperCase()) && (dashAnio === '' || mp.get(String(x.forCode || '').trim().toUpperCase()) === dashAnio)); };
+    const dashReg = () => { dashAnioInit(); return registrosData.filter(r => DASH_TIPOS.includes((r.tipoMaterial || '').toUpperCase()) && (dashAnio === '' || (r.fecha || '').slice(0, 4) === dashAnio)); };
     function renderDashboard() {
       const resumenData = dashRes(), registrosData = dashReg();
       const totRec = resumenData.reduce((s, x) => s + Number(x.recepcion || 0), 0);
@@ -2422,7 +2444,8 @@
         const o = porTipo[(x.tipo || '').toUpperCase()]; if (!o) return;
         o.rec += Number(x.recepcion || 0); o.est += Number(x.estibado || 0); o.pend += Number(x.pendiente || 0);
       });
-      recOC.forEach(x => { const o = porTipo[tipoDeCodigo(String(x.cd), x.ds)]; if (o) o.oc += Number(x.cm || 0); });
+      const mpA = dashMapaAnios();
+      recOC.forEach(x => { if (dashAnio !== '' && mpA.get(String(x.oc || '').trim().toUpperCase()) !== dashAnio) return; const o = porTipo[tipoDeCodigo(String(x.cd), x.ds)]; if (o) o.oc += Number(x.cm || 0); });
       const tt = TIPOS_TABLA.reduce((s, t) => ({ oc: s.oc + porTipo[t].oc, rec: s.rec + porTipo[t].rec, est: s.est + porTipo[t].est, pend: s.pend + porTipo[t].pend }), { oc: 0, rec: 0, est: 0, pend: 0 });
       const filaT = (n, o, cls) => `<tr class="${cls}"><td><strong>${n}</strong></td><td class="num">${fmt(o.oc)}</td><td class="num">${fmt(o.rec)}</td><td class="num" style="color:#3B5B00;">${fmt(o.est)}</td><td class="num" style="color:#9A3412;">${fmt(o.pend)}</td><td>${avanceBar(pctDe(o.rec, o.est))}</td><td style="text-align:center;">${n === 'TOTAL' ? '' : dashBtnDif(n)}</td></tr>`;
       document.getElementById('tablaResumenGeneral').innerHTML = TIPOS_TABLA.map(t => filaT(t, porTipo[t], '')).join('') + filaT('TOTAL', tt, 'tot-row');
